@@ -737,7 +737,7 @@ class App {
       k = this.room(),
       gone = this.view === 'home' && this.wide && s.x * this.W < k.x - k.r * 1.3;
     this.shy ||= {};
-    const was = this.shy[b.id] ?? 1;
+    const was = this.shy[b.id] ?? (gone ? 0 : 1);
     return (this.shy[b.id] = clamp(was + ((gone ? -1 : 1) * dt) / 0.45));
   }
   /** Light for something at p: from `sun`, and a share k of it from over our left shoulder. */
