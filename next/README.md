@@ -48,7 +48,7 @@ face`, with `push at turn scale pop` round them. Faces are one-sided and counter
   sample win the whole pixel: whole pixels then flip as a world turns, which reads as static and as a low frame
   rate. There is no dither. Ground is softened when it is painted (`calm`, bake.js), so a stripe needs to be at least 1.6 degrees
   wide and a patch 3 degrees. Prefer a few large shapes with a clear edge to many small ones; leave quiet ground.
-- **As fine as the machine can draw.** At best a pixel is one of the screen's own. The page measures what a frame
+- **As fine as the machine can draw.** At best a pixel is one of the screen's own (two on a phone with three to the page's). The page measures what a frame
   costs (`App.fit`) and picks one of up to five steps (`FINE`, app.js), so a slow machine gets larger pixels, not
   fewer pictures a second. Pixels three times as wide as the page's own made every small planet a blur: a mix of
   16 samples has no edges when the planet is 15 pixels across. Stars, orbit dots, outlines and glow are sized in the

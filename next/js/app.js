@@ -50,11 +50,13 @@ const FINE = [
   [1.5, 2],
   [2.6, 2],
 ];
-/** The same on this screen, in its own pixels. Each step has fewer samples than the one before. */
+/** The same on this screen, in its own pixels: fewer samples at each step, and no two alike. */
 const stepsOf = (dpr) =>
-  FINE.map(([w, fine]) => ({ cell: Math.max(1, Math.round(dpr * w)), fine })).filter((s, i, all) =>
-    all.slice(i + 1).every((q) => q.fine / q.cell < s.fine / s.cell),
-  );
+  FINE.map(([w, fine]) => ({ cell: Math.max(1, Math.round(dpr * w)), fine }))
+    .sort((a, b) => b.fine / b.cell - a.fine / a.cell || a.cell - b.cell)
+    .filter((s, i, all) => !i || s.fine / s.cell < all[i - 1].fine / all[i - 1].cell);
+// How many samples there is memory for.
+const MOST = matchMedia('(pointer: coarse)').matches ? 14e6 : 24e6;
 const tan = Math.tan(FOV / 2),
   START = 6,
   // Everything listens through this, so that plain() can switch the whole galaxy off.
@@ -258,8 +260,9 @@ class App {
       const last = i >= steps.length - 1,
         s = steps[last ? steps.length - 1 : i],
         k = (dpr * s.fine) / s.cell; // samples to one of the page's pixels, a side
-      if (!last && (W * H * k * k > 24e6 || Math.max(W, H) * k > max)) continue;
+      if (!last && (W * H * k * k > MOST || Math.max(W, H) * k > max)) continue;
       this.fine(i);
+      if (!last && !this.r.g.ok) continue;
       let cost = 1e4;
       for (let n = 0; n < 4 && (n < 2 || cost < 60); n++) {
         const t = performance.now();
@@ -267,6 +270,7 @@ class App {
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
         cost = Math.min(cost, performance.now() - t);
       }
+      this.cost = cost;
       if (last || cost <= ms) break;
       if (cost > ms * 3) i++; // the next step would not do either
     }
@@ -1127,8 +1131,11 @@ async function start() {
   window.app = app;
   document.documentElement.dataset.ready = '';
   let last = performance.now(),
-    slow = 0, // the share of late frames lately
-    rest = 0;
+    pace = 17, // how long a frame takes lately
+    slow = 0, // the share of late ones
+    rest = 0, // no looking into it before this
+    again = 0, // when to try for a finer picture again
+    wait = 10_000;
   const rate = meter(app);
   app.r.fade = 1;
   const loop = (now) => {
@@ -1139,22 +1146,27 @@ async function start() {
     const beat = rate(ms);
     // Not every change comes with an event: another screen, or a window that had no size at first.
     if (devicePixelRatio !== app.dpr || innerWidth !== app.W || innerHeight !== app.H) app.size();
+    pace += (clamp(ms, 1, 100) - pace) * 0.06;
     slow = app.painting ? 0 : slow + ((ms > Math.max(20, beat * 1.6) ? 1 : 0) - slow) * 0.012;
     const still = !app.painting && !(app.ship.trip || app.hold || app.press || app.spin);
     // How fine the picture can be is measured at once, again when everything is painted, and
-    // whenever the window has changed. While frames come late it is measured with less time to
-    // spend; if it is not the drawing that is late, it stays as it is.
+    // whenever the window has changed.
     if (!app.budget) {
       app.fit(6);
       app.fitted = !app.painting;
     } else if (still && !app.fitted && now > (app.moved || 0) + 600) {
       app.fit(clamp(beat * 0.7, 4.5, 10));
-      slow = 0;
+      slow = again = 0;
     } else if (still && slow > 0.15 && now > rest && app.low < app.steps.length - 1) {
-      app.fit(Math.max(4.5, app.budget * 0.7), app.low);
+      // Frames come late. A step down helps only where the drawing takes a good part of their time: a
+      // browser may also hold itself to 30 a second.
+      const was = app.low;
+      app.fit(app.budget, was);
+      if (app.low === was && app.cost > pace * 0.3) app.fine(was + 1);
+      if (app.low > was) again = now + (wait *= 2);
+      else rest = now + 20_000;
       slow = 0;
-      rest = app.budget > 4.5 ? 0 : now + 20_000;
-    }
+    } else if (again && now > again && slow < 0.02) app.fitted = false;
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
     if (app.painting) app.build(app.ship.trip ? 2 : 3);
