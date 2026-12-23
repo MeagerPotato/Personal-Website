@@ -10,6 +10,7 @@ export class World {
     this.R = recipe.R;
     this.pos = [0, 0, 0];
     this.phase = 0;
+    this.scale = 1;
     this.axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     this.ready = false;
   }
@@ -36,20 +37,20 @@ export class World {
     const x0 = norm(cross(y, [0, 0, 1])), s = (day ? (t / day) * 2 * Math.PI : 0) + turned * RAD + (this.spinBy || 0);
     const x = spin(x0, y, s);
     this.axes = [x, y, cross(x, y)];
-    this.m = compose(this.pos, this.axes);
+    this.m = compose(this.pos, this.axes, this.scale);
     return this;
   }
   /** A place on the ball (unit vector) in the world. */
   place(n, h = 0) {
-    const [x, y, z] = this.axes, r = this.R + h;
+    const [x, y, z] = this.axes, r = (this.R + h) * this.scale;
     return [0, 1, 2].map((k) => this.pos[k] + (x[k] * n[0] + y[k] * n[1] + z[k] * n[2]) * r);
   }
   draw(r, t, sun, { lod = 0, detail = true } = {}) {
-    if (!this.tex && this.recipe.surface) return;
-    const c = this.recipe, base = { sun, mid: this.pos, R: this.R, air: c.air ?? 0.8, amb: c.amb };
-    if (c.surface) r.ball({ ...base, m: this.m, tex: this.tex, relief: c.relief ?? 1, cloud: c.cloud, cloudTurn: t * 0.0016, lod, lamp: c.lamp });
+    if (!this.ready) return;
+    const c = this.recipe, R = this.R * this.scale, base = { sun, mid: this.pos, R, air: c.air ?? 0.8, amb: c.amb };
+    if (c.surface) r.ball({ ...base, R: this.R, m: this.m, tex: this.tex, relief: c.relief ?? 1, cloud: c.cloud, cloudTurn: t * 0.0016, lod, lamp: c.lamp });
     if (detail && this.ready) {
-      const ball = c.surface ? this.R : 0;
+      const ball = c.surface ? R : 0;
       if (this.scenery) r.model({ ...base, R: ball, mesh: this.scenery, m: this.m, sway: c.sway || 0 });
       for (const o of this.movers) {
         let m = o.pose(t);
@@ -57,7 +58,7 @@ export class World {
         r.model({ ...base, R: ball, mesh: o.mesh, m: mul(this.m, m), lift: o.lift, twoSided: o.twoSided });
       }
     }
-    if (c.cloud && !r.casting) r.cloudShell({ ...base, m: this.m, tex: this.tex, cloud: c.cloud, cloudMat: c.cloudMat, cloudTop: c.cloudTop, cloudTurn: t * 0.0016, lod });
+    if (c.cloud && !r.casting) r.cloudShell({ ...base, R: this.R, m: this.m, tex: this.tex, cloud: c.cloud, cloudMat: c.cloudMat, cloudTop: c.cloudTop, cloudTurn: t * 0.0016, lod });
   }
 }
 /** Turning in the xy plane round a hub h up. */

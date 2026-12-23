@@ -52,6 +52,7 @@ export class Renderer {
     this.pushes = [];
     this.air = [[0.3, 0.45, 0.9], [0.75, 0.85, 1]];
     this.fade = 0;
+    this.reach = 1;
   }
 
   /** A ball as a grid of latitude and longitude. */
@@ -76,7 +77,7 @@ export class Renderer {
       const lat = ((j + 0.5) / H - 0.5) * Math.PI, lon = ((i + 0.5) / W) * 2 * Math.PI, c = Math.cos(lat);
       // Stretched along the wind, with a little curl in it.
       const w = fbm([c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)], 2, 2, 3) * 0.5;
-      const n = fbm([c * Math.sin(lon + w), Math.sin(lat) * 1.7 + w, c * Math.cos(lon + w)], 3.4, 3, 9);
+      const n = fbm([c * Math.sin(lon + w), Math.sin(lat) * 1.35 + w, c * Math.cos(lon + w)], 3.1, 2, 9);
       d[j * W + i] = Math.max(0, Math.min(255, 128 + n * 330));
     }
     return texture(this.gl, W, H, d, { format: 'R8', linear: true, repeat: true });
@@ -216,6 +217,7 @@ export class Renderer {
     gl.uniform2fv(u.uTan, this.tan);
     gl.uniform1f(u.uTime, time);
     gl.uniform1f(u.uDeep, 74);
+    gl.uniform2f(u.uHaze, 160 + Math.max(0, this.eye[1]) * 3, 1500 + Math.max(0, this.eye[1]) * 5);
     gl.uniform3fv(u.uWell, wells.flatMap((w) => [w.x, w.z, w.reach]));
     gl.uniform1fv(u.uPull, wells.map((w) => w.pull));
     gl.uniform1i(u.uRow0, SPACE0);

@@ -46,7 +46,7 @@ void main(){
   vec4 a = textureLod(uA, uv, 0.0), b = textureLod(uB, uv, 0.0);
   vec3 east = normalize(vec3(n.z, 0.0, -n.x) + 1e-5), north = cross(n, east);
   vec2 s = (b.rg * 255.0 - 128.0) / 40.0;
-  mat3 R = mat3(uM);
+  mat3 R = mat3(uM) / length(uM[0].xyz);
   vec3 up = R * n, N = normalize(R * (n - east * s.x * 1.6 - north * s.y * 1.6));
   vec3 L = normalize(uSun - vW), V = normalize(uEye - vW);
   float d = day(up, L), lit = max(dot(N, L), 0.0) * d * shade(vW, up);
@@ -119,7 +119,7 @@ void main(){
   vec2 uv = vec2(fract(atan(n.x, n.z) / (2.0*PI) + uCloudTurn), asin(clamp(n.y,-1.0,1.0)) / PI + 0.5);
   float c = textureLod(uClouds, uv, 0.0).r - 0.5 * textureLod(uB, vec2(fract(uv.x - uCloudTurn), uv.y), 0.0).a, e = c - (1.0 - uCloud);
   if (e < 0.0) discard;
-  vec3 up = mat3(uM) * n, L = normalize(uSun - vW), V = normalize(uEye - vW);
+  vec3 up = normalize(mat3(uM) * n), L = normalize(uSun - vW), V = normalize(uEye - vW);
   if (dot(up, V) < 0.36) discard; // edge on, a cloud is only a streak
   // Thicker cloud stands higher: lean its light by how fast it thickens.
   float cx = textureLod(uClouds, uv + vec2(0.006, 0.0), 0.0).r - c, cy = textureLod(uClouds, uv + vec2(0.0, 0.012), 0.0).r - c;
@@ -165,9 +165,14 @@ float fold(vec3 p){
 }
 void main(){
   vec3 n = normalize(vN), up = normalize(mat3(uM) * n), V = normalize(uEye - vW);
-  float f = fold(n * 2.6), c = max(dot(up, V), 0.0);
-  float tone = 4.4 + c * 2.2 + f * 1.3;
-  o = pack(tone > 5.7 ? uCore : uRow, tone > 5.7 ? tone - 0.2 : tone, 0.75 + 0.25 * c, 0.0);
+  float f = fold(n * 3.1), c = max(dot(up, V), 0.0);
+  // Four flat layers of plasma sliding over one another, darkest at the edge.
+  float k = c * 2.5 + f * 1.05;
+  if (k < 0.95) o = pack(uRow, 4.0, 0.45, 0.0);
+  else if (k < 1.65) o = pack(uRow, 6.0, 0.5, 0.0);
+  else if (k < 2.35) o = pack(uCore, 5.0, 0.5, 0.0);
+  else if (k < 3.0) o = pack(uCore, 6.0, 0.5, 0.0);
+  else o = pack(uCore, 7.0, 0.55, 0.0);
 }`;
 export const CORONA_FS = `
 in vec3 vP; out vec4 o;
@@ -225,7 +230,7 @@ export const SPACE_FS = `
 in vec2 v; out vec4 o;
 uniform vec2 uRes; uniform vec3 uEye, uRight, uUp, uFwd; uniform vec2 uTan; uniform float uTime, uDeep;
 uniform vec3 uWell[5]; // where each system stirs the disc: x, z, reach
-uniform float uPull[5];
+uniform float uPull[5]; uniform vec2 uHaze;
 uniform sampler2D uWake; uniform vec4 uWakeBox;
 uniform int uRow0;
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -250,7 +255,7 @@ void main(){
   float down = -rd.y;
   float tone, haze = 1.0; int row = uRow0;
   float t = down > 0.004 ? (uEye.y + uDeep) / down : 1e5;
-  vec2 g = uEye.xz + rd.xz * min(t, 6000.0);
+  vec2 g = uEye.xz + rd.xz * min(t, 9000.0);
   // Who owns this stretch of space?
   float w[5]; float best = 0.0, second = 0.0; int bi = 0, si = 0;
   for (int i = 0; i < 5; i++) {
@@ -260,7 +265,7 @@ void main(){
   }
   float band = exp(-abs(rd.y) * 7.0);
   float sky = 0.55 + 2.1 * band * (0.55 + 0.45 * sin(atan(rd.x, rd.z) * 3.0 + 1.0));
-  if (t < 5000.0) {
+  if (t < 8000.0) {
     vec2 q = g;
     vec2 wk = (q - uWakeBox.xy) / uWakeBox.zw + 0.5;
     if (all(greaterThan(wk, vec2(0.0))) && all(lessThan(wk, vec2(1.0)))) q -= textureLod(uWake, wk, 0.0).zw * uWakeBox.zw;
@@ -275,7 +280,7 @@ void main(){
     vec2 gr = vec2(hx - h, hy - h) / e;
     float lit = dot(normalize(vec3(-gr * 0.8, 1.0)), normalize(vec3(-0.45, 0.5, 0.7)));
     tone = 1.55 + h * 0.95 + (lit - 0.66) * 1.5 + lift * 1.7;
-    haze = smoothstep(160.0, 1500.0, t);
+    haze = smoothstep(uHaze.x, uHaze.y, t);
     tone = mix(tone, sky, haze);
     // Two systems' colours meet like two paints: the fold decides how far each one reaches.
     row += second / best + h * 0.5 * (1.0 - haze) > 1.02 ? si : bi;

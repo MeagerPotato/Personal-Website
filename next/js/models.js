@@ -9,7 +9,7 @@ export const tree = (m, k = 0.5, mat = 'grass') => {
 };
 export const palm = (m, k = 0.5) => {
   m.mat('wood').beam([0, 0, 0], [0.12, 0.7, 0], 0.07);
-  for (let i = 0; i < 6; i++) m.push().at(0.12, 0.7, 0).turn('y', i * 60 + k * 50).mat('grass', i % 2 ? 0.5 : -0.4).sway(0.5).face([[0, 0, 0], [0.09, -0.02, 0.2], [0, -0.16, 0.42]]).face([[0, 0, 0], [0, -0.16, 0.42], [-0.09, -0.02, 0.2]]).pop().sway(0);
+  for (let i = 0; i < 6; i++) m.push().at(0.12, 0.7, 0).turn('y', i * 60 + k * 50).mat('grass', i % 2 ? 0.5 : -0.4).sway(0.5).face([[0, 0, 0], [0, -0.16, 0.42], [0.11, -0.02, 0.2]]).face([[0, 0, 0], [-0.11, -0.02, 0.2], [0, -0.16, 0.42]]).pop().sway(0);
 };
 export const cactus = (m, k = 0.5) => {
   m.mat('forest', 0.6).cyl(0.08, 0.6, 5);

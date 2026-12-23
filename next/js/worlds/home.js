@@ -17,20 +17,19 @@ const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 export default {
   id: 'home', R: 10, tilt: 21, day: 60, precess: 80, cloud: 0.27, sway: 0.05,
   surface(n, s) {
-    let v = fbm(n, 1.7, 5, 4) * 0.62 - 0.13;
+    let v = fbm(n, 1.7, 3, 4) * 0.66 - 0.13;
     for (const [c, r, a] of land) v += a * near(n, c, r);
     v -= 0.5 * near(n, at.gate, 9) + 0.42 * near(n, at.bay, 11);
     if (v < 0) {
       const d = -v;
       s.mat = d < 0.018 ? 'foam' : d < 0.075 ? 'shoal' : d < 0.2 ? 'sea' : 'deep';
-      s.tone = noise(n[0] * 9, n[1] * 26, n[2] * 9) * 0.5;
-      s.wet = d < 0.018 ? 0.3 : 1;
+            s.wet = d < 0.018 ? 0.3 : 1;
       return;
     }
     let h = 0.004 + Math.min(v, 0.2) * 0.05;
-    const wild = fbm(n, 6, 3, 8), dry = fbm(n, 2.2, 3, 21) + 0.35 * near(n, at.troy, 50) + 0.25 * near(n, at.radar, 40) - 0.2 * near(n, at.campus, 40);
+    const wild = fbm(n, 3.6, 2, 8), dry = fbm(n, 2.2, 3, 21) + 0.35 * near(n, at.troy, 50) + 0.25 * near(n, at.radar, 40) - 0.2 * near(n, at.campus, 40);
     const mt = near(n, at.sierra, 27) + near(n, at.sierra2, 25) + 0.45 * near(n, at.marin, 15) + 0.4 * near(n, at.wind, 20);
-    const peak = mt * ridge(n, 4.2, 5, 2) * 0.115 * smooth(0.01, 0.12, v);
+    const peak = mt * ridge(n, 3.4, 3, 2) * 0.115 * smooth(0.01, 0.12, v);
     h += peak;
     let pad = 0;
     for (const [c, r, ph] of flat) { const k = smooth(0.1, 0.75, near(n, c, r)); h += (ph - h) * k; pad = Math.max(pad, k); }
@@ -44,17 +43,17 @@ export default {
     // The valley: fields laid out by hand.
     const f = near(n, at.valley, 26);
     if (f > 0.14 && peak < 0.012) {
-      const lat = Math.asin(n[1]) / RAD, lon = Math.atan2(n[0], n[2]) / RAD, gx = lon / 3.4, gy = lat / 2.7 + Math.floor(gx) * 0.37, e = Math.min(gx - Math.floor(gx), gy - Math.floor(gy));
+      const lat = Math.asin(n[1]) / RAD, lon = Math.atan2(n[0], n[2]) / RAD, gx = lon / 5.6, gy = lat / 4.6 + Math.floor(gx) * 0.37, e = Math.min(gx - Math.floor(gx), gy - Math.floor(gy));
       const k = hash(Math.floor(gx), Math.floor(gy));
-      s.mat = e < 0.1 ? 'forest' : ['meadow', 'grass', 'moss', 'sand', 'grass', 'dune'][Math.floor(k * 6)];
-      s.tone = e < 0.1 ? -0.4 : ((Math.floor(lat * 3.2 + (k > 0.5 ? lon * 3 : 0)) % 2) ? 0.35 : -0.25);
+      s.mat = e < 0.12 ? 'forest' : ['meadow', 'grass', 'moss', 'sand', 'grass', 'dune'][Math.floor(k * 6)];
+      s.tone = e < 0.12 ? -0.4 : k * 0.8 - 0.4;
     }
     // Streets, and their lights after dark.
     for (const [c, r] of [[at.city, 11], [at.campus, 13], [at.troy, 11], [at.aero, 10], [at.radar, 7]]) {
       const t = near(n, c, r);
       if (t > 0.12) {
-        const g = hash(Math.floor(n[0] * 60), Math.floor(n[1] * 60) + Math.floor(n[2] * 60) * 3);
-        if (g < t * 0.42) { s.glow = 0.5; s.mat = c === at.city ? 'stone' : s.mat; }
+        const g = hash(Math.floor(n[0] * 34), Math.floor(n[1] * 34) + Math.floor(n[2] * 34) * 3);
+        if (g < t * 0.36) { s.glow = 0.5; s.mat = c === at.city ? 'stone' : s.mat; }
       }
     }
   },
