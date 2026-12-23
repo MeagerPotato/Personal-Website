@@ -53,25 +53,24 @@ void main(){
   // The clouds above throw their shadow here.
   if (uCloud > 0.0) {
     vec3 Lb = transpose(R) * L, q = normalize(n + Lb * 0.075);
-    float c = textureLod(uClouds, vec2(fract(atan(q.x, q.z) / (2.0*PI) + uCloudTurn), asin(q.y) / PI + 0.5), 0.0).r - 0.5 * b.a;
+    float c = textureLod(uClouds, vec2(fract(atan(q.x, q.z) / (2.0*PI) + uCloudTurn), asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 0.0).r - 0.5 * b.a;
     lit *= 1.0 - 0.55 * smoothstep(1.0 - uCloud, 1.02 - uCloud, c);
   }
   float tone = uAmb + max(-up.y, 0.0) * 0.5 + lit * 5.6 + (a.g * 255.0 - 128.0) / 16.0 * (0.35 + 0.65 * d);
   int row = int(a.r * 255.0 + 0.5);
   float glow = 0.0;
   if (a.a > 0.0) {
-    // Water: a broad glint under the sun, its edge drawn in and out by slow swell.
+    // Water: a glint under the sun, broken into short bars by slow swell.
     vec3 H = normalize(L + V);
-    float w = sin(n.x*17.0 + uTime*0.5) * sin(n.y*23.0 - uTime*0.4) + sin(n.z*19.0 + n.y*9.0 + uTime*0.45);
-    float g = pow(max(dot(normalize(up + 0.03*w), H), 0.0), 46.0) * d * a.a;
-    tone += g * 3.4;
-    glow = g * 0.3;
+    float w = sin(n.y*62.0 + 2.0*sin(n.x*9.0 + uTime*0.35) - uTime*0.7) + 0.6*sin(n.x*31.0 + n.z*27.0 + uTime*0.5);
+    float g = pow(max(dot(up, H), 0.0), 90.0) * d * a.a;
+    tone += step(0.62, g + 0.24*w) * step(0.08, g) * 2.4;
   }
   // Towns come on as the light goes.
   float night = 1.0 - smoothstep(0.10, 0.45, d);
   if (a.b > 0.94) { tone = max(tone, 4.6); glow = 0.5; } // always lit, in its own colour
   else if (a.b > 0.4 && night > 0.0) { row = uLamp; tone = mix(tone, 5.6, night); glow = 0.55 * night; }
-  float rim = pow(1.0 - max(dot(up, V), 0.0), 2.6);
+  float rim = pow(clamp(1.0 - dot(up, V), 0.0, 1.0), 4.2);
   o = pack(row, tone, glow, uAir * rim * (0.12 + 0.88 * day(up + V*0.1, L)));
 }`;
 
@@ -105,7 +104,7 @@ void main(){
     tone = mix(tone, 5.7, on);
     glow = on * g * 0.7;
   }
-  float rim = uBall > 0.0 ? pow(1.0 - max(dot(up, V), 0.0), 3.0) * step(length(vW - uMid), uBall * 1.4) : 0.0;
+  float rim = uBall > 0.0 ? pow(clamp(1.0 - dot(up, V), 0.0, 1.0), 4.2) * step(length(vW - uMid), uBall * 1.4) : 0.0;
   o = pack(vC.x, tone, glow, uAir * rim * 0.8 * d);
 }`;
 export const DEPTH_FS = `void main(){}`;
@@ -126,7 +125,7 @@ void main(){
   vec3 east = normalize(vec3(n.z, 0.0, -n.x) + 1e-5), north = cross(n, east);
   vec3 N = normalize(mat3(uM) * (n - east * cx * 3.4 - north * cy * 3.4));
   float d = day(up, L);
-  float rim = pow(1.0 - max(dot(up, V), 0.0), 2.6);
+  float rim = pow(clamp(1.0 - dot(up, V), 0.0, 1.0), 4.2);
   // White on top, one soft shade underneath: anything more and it looks like rock.
   float lit = smoothstep(0.12, 0.62, dot(N, L));
   o = pack(uRow, uAmb + 0.3 + d * (4.0 + 1.9 * lit), 0.0, uAir * rim * d);
@@ -167,13 +166,14 @@ float fold(vec3 p){
 }
 void main(){
   vec3 n = normalize(vN), up = normalize(mat3(uM) * n), V = normalize(uEye - vW);
-  float f = fold(n * 3.1), c = max(dot(up, V), 0.0);
-  // Four flat layers of plasma sliding over one another, darkest at the edge.
-  float k = c * 2.5 + f * 1.05;
-  if (k < 0.95) o = pack(uRow, 4.0, 0.45, 0.0);
-  else if (k < 1.65) o = pack(uRow, 6.0, 0.5, 0.0);
-  else if (k < 2.35) o = pack(uCore, 5.0, 0.5, 0.0);
-  else if (k < 3.0) o = pack(uCore, 6.0, 0.5, 0.0);
+  // Slow continents of plasma, small grains on them, and darker towards the edge: a ball of fire.
+  float c = clamp(dot(up, V), 0.0, 1.0), f = fold(n * 2.4), g = fold(n * 7.0 + 5.0);
+  float k = sqrt(c) * 2.75 + f * 0.8 + g * 0.66 * c;
+  if (k < 1.0) o = pack(uRow, 3.0, 0.4, 0.0);
+  else if (k < 1.75) o = pack(uRow, 5.0, 0.45, 0.0);
+  else if (k < 2.4) o = pack(uRow, 6.0, 0.5, 0.0);
+  else if (k < 3.05) o = pack(uCore, 5.0, 0.5, 0.0);
+  else if (k < 3.7) o = pack(uCore, 6.0, 0.5, 0.0);
   else o = pack(uCore, 7.0, 0.55, 0.0);
 }`;
 export const CORONA_FS = `
@@ -182,7 +182,7 @@ uniform vec3 uEye, uMid, uRight, uUp; uniform float uR, uTall, uAir, uTime;
 void main(){
   vec3 c = vP - uMid;
   float b = length(c), a = atan(dot(c, uUp), dot(c, uRight));
-  float rays = 0.5 + 0.5 * sin(a * 9.0 + sin(a * 4.0 + uTime * 0.13) * 1.7 + uTime * 0.05);
+  float rays = 0.5 + 0.5 * sin(a * 14.0 + sin(a * 5.0 + uTime * 0.13) * 1.9 + uTime * 0.05);
   float f = 1.0 - (b - uR) / (uTall * uR * (0.72 + 0.28 * rays));
   if (b < uR * 0.98 || f <= 0.0) discard;
   o = vec4(0.0, 0.0, 0.0, uAir * f * f);

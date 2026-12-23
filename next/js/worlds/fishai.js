@@ -44,7 +44,7 @@ const BEDS = FORESTS.map(([lat, lon, r]) => [latLon(lat, lon), r + 5]);
 // ---- the network: points spread evenly but not neatly, each tied to its nearest three ----
 const NET = (() => {
   const r = rng(12),
-    count = 38,
+    count = 30,
     pts = [];
   for (let i = 0; i < count; i++) {
     const y = 1 - ((i + 0.5) * 2) / count,
@@ -53,7 +53,7 @@ const NET = (() => {
       j = () => (r() - 0.5) * 0.26;
     pts.push({
       p: norm([c * Math.sin(a) + j(), y + j(), c * Math.cos(a) + j()]),
-      size: 2.1 + r() * r() * 1.9,
+      size: 1.5 + r() * r() * 1.5,
       ties: [],
     });
   }
@@ -245,6 +245,8 @@ export default {
   precess: 85,
   cloud: 0,
   air: 0.95,
+  amb: 1.4,
+  lamp: 'cyan',
   sway: 0.16,
   size: 0.36,
   surface(n, s) {
@@ -255,22 +257,28 @@ export default {
     for (const [c, r] of LEVEL)
       if (dot(n, c) > 0.88) level = Math.max(level, smooth(0.1, 0.5, near(n, c, r)));
     // The floor: broad banks of silt, and the troughs between them.
-    s.mat = 'space_software';
-    s.tone = slow > 0.1 ? -1.6 : slow > -0.13 ? -2.2 : -3;
+    const bank = fbm(n, 3.1, 2, 11);
+    s.mat = slow + bank * 0.4 > 0.12 ? 'sea' : 'deep';
+    s.tone = s.mat === 'sea' ? -1.3 : slow > -0.16 ? -0.4 : -1.4;
+    s.h = (slow + bank * 0.5) * 0.03 * (1 - level);
     if (rock > 0.1) {
       const up =
         smooth(0.15, 0.75, rock + slow * 0.5) * smooth(-0.35, 0.3, fbm(n, 2.6, 2, 7)) * (1 - level);
       s.h += up * 0.085;
       if (up > 0.3) {
         s.mat = 'slate';
-        s.tone = up > 0.62 ? -1.6 : -2.6;
+        s.tone = up > 0.62 ? 0.4 : -0.8;
       }
     }
     for (const [c, r] of BEDS)
-      if (dot(n, c) > 0.9 && near(n, c, r) + slow * 0.8 > 0.34) {
-        s.mat = 'forest';
-        s.tone = -3.2;
-      } // where the kelp has taken hold
+      if (dot(n, c) > 0.9) {
+        // Where the kelp has taken hold: a ragged bed, thicker in the middle.
+        const k = near(n, c, r) + slow * 0.5 + bank * 1.1;
+        if (k > 0.42) {
+          s.mat = k > 0.78 ? 'forest' : 'green';
+          s.tone = k > 0.78 ? -0.2 : -1.5;
+        }
+      }
     // ---- the light the lure throws on the floor ----
     const pool = Math.acos(Math.min(1, dot(n, POOL))) / RAD + slow * 4;
     if (pool < 21) {
@@ -291,14 +299,11 @@ export default {
         if (dot(w, t.from) > 0 && dot(w, t.until) > 0)
           tie = Math.min(tie, Math.abs(dot(w, t.m)) / RAD);
     }
-    if (node < 1) {
-      s.mat = 'cyan';
-      s.tone = 0;
-      s.glow = 1;
-    } else if (node < 1.6 || tie < 0.95) {
-      s.mat = 'sea';
-      s.tone = 0;
-      s.glow = 1;
+    // By day a pale vein in the floor; it only glows where it is dark.
+    if (node < 1 || tie < 0.5) {
+      s.mat = 'shoal';
+      s.tone = node < 1 ? 0.6 : -0.6;
+      s.glow = 0.5;
     }
   },
   build(S) {
@@ -357,7 +362,7 @@ export default {
       'fishai',
       10,
       8,
-      2,
+      3.4,
       'FishAI',
       'Bots for Canadian Fish, a card game of hidden information, and the lab that measures them.',
     );

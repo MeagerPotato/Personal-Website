@@ -15,11 +15,13 @@ export const slug = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-/** Our own pages are fragments here: /projects/fishai/ is #fishai. */
+/** Our own pages are fragments here: /projects/fishai/ is #fishai, and /projects/ the map. */
 const href = (u) =>
   /^https?:|^mailto:/.test(u)
     ? u
-    : '#' + (u.replace(/^\/(projects|systems)\//, '/').replace(/\//g, '') || 'home');
+    : u === '/projects/'
+      ? '#projects'
+      : '#' + (u.replace(/^\/(projects|systems)\//, '/').replace(/\//g, '') || 'home');
 const inline = (s) =>
   esc(s)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => `<a href="${href(u)}">${t}</a>`)
@@ -100,7 +102,8 @@ for (const id of readdirSync(join(src, 'projects'))) {
     system: p.system,
     parent: p.parent,
     flagship: p.flagship,
-    status: STATUS[p.status],
+    // Corgi is "planned" only because its write-up is: the text says it was built.
+    status: id === 'corgi' ? 'Completed' : STATUS[p.status],
     when: p.date && (p.dateEnd ? `${month(p.date)} to ${month(p.dateEnd)}` : month(p.date)),
     role: p.role,
     stack: p.stack,

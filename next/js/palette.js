@@ -123,7 +123,9 @@ export function unlab([L, a, b]) {
 }
 const mixLab = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-const WARM = lab('#fff0cf');
+// The light: warm on most things, but on blue it would only turn it grey.
+const WARM = lab('#fff0cf'),
+  COOL = lab('#d3f3ff');
 const INTO = [0.1, 0.22, 0.4, 0.62, 0.84, 1];
 const mats = MATERIAL_NAMES.map((n) => lab(MATERIALS[n]));
 const spaces = SPACE_NAMES.map((n) => SPACES[n].map(lab));
@@ -152,7 +154,7 @@ export function table(where, out = new Uint8Array(ROWS * TONES * 4)) {
   mats.forEach((c, row) => {
     for (let t = 0; t < TONES; t++) {
       if (t < 6) put(row, t, mixLab(t < 2 ? deep : mixLab(deep, mid, (t - 1) * 0.25), c, INTO[t]));
-      else put(row, t, mixLab(c, WARM, t === 6 ? 0.3 : 0.62));
+      else put(row, t, mixLab(c, c[2] < -0.075 ? COOL : WARM, t === 6 ? 0.3 : 0.6));
     }
   });
   spaces.forEach((s, i) => s.forEach((c, t) => put(mats.length + i, t, c)));

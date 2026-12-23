@@ -161,7 +161,7 @@ export default {
       ...top,
       2.2,
       'Kalshi',
-      'Planned: a project that grows out of the sports analysis research. Nothing has started yet.',
+      'It will grow out of the sports analysis research. For now: a lookout, and a lot of lines.',
     );
 
     // ---- The hillside ----

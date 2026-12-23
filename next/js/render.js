@@ -149,14 +149,15 @@ export class Renderer {
       w = Math.ceil((cssW * dpr) / cell),
       h = Math.ceil((cssH * dpr) / cell);
     this.aspect = w / h;
+    // Always: zooming the browser changes these and nothing else.
+    this.canvas.style.width = (w * cell) / dpr + 'px';
+    this.canvas.style.height = (h * cell) / dpr + 'px';
     if (this.w === w && this.h === h && this.fine === fine) return;
     this.fine = fine;
     this.w = w;
     this.h = h;
     this.canvas.width = w;
     this.canvas.height = h;
-    this.canvas.style.width = (w * cell) / dpr + 'px';
-    this.canvas.style.height = (h * cell) / dpr + 'px';
     for (const t of [this.g, this.sky, this.v, this.c, ...(this.bloom || [])]) dropTarget(gl, t);
     this.g = target(gl, w * fine, h * fine, { depth: true });
     this.sky = target(gl, w, h);
@@ -208,7 +209,10 @@ export class Renderer {
 
   /** How much of each system's space we are in: tints every shadow on screen. */
   space(where) {
-    const gl = this.gl;
+    const gl = this.gl,
+      was = this.where;
+    if (was && SPACE_NAMES.every((n) => Math.abs((was[n] || 0) - (where[n] || 0)) < 0.004)) return;
+    this.where = { ...where };
     table(where, (this.lutData ||= new Uint8Array(ROWS * TONES * 4)));
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.lut);
@@ -224,7 +228,7 @@ export class Renderer {
       });
       return c.map((v) => v / sum);
     };
-    this.air = [mix(4), mix(6)];
+    this.air = [mix(4), mix(5)];
   }
 
   /** Stir the disc at world x, z by velocity fx, fz (units a second). */
@@ -554,6 +558,14 @@ export class Renderer {
   }
   upload(mesh) {
     return upload(this.gl, mesh);
+  }
+  /** A ball all in one material. */
+  tint(row) {
+    this.tints ||= {};
+    return (this.tints[row] ||= {
+      a: this.image(1, 1, new Uint8Array([row, 128, 0, 0])),
+      b: this.level,
+    });
   }
   image(w, h, data, o) {
     return texture(this.gl, w, h, data, o);

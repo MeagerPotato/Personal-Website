@@ -222,3 +222,14 @@ export const dish = (m, r = 0.4, tilt = 40) => {
     .pop()
     .pop();
 };
+/** Any station from far away: a body between two wings, about two units across. */
+export const relay = (m) => {
+  m.mat('white', 0.4).at(0, -0.3, 0).box(0.56, 0.6, 0.6).at(0, 0.3, 0);
+  for (const s of [-1, 1])
+    m.mat('blue', 0.9)
+      .push()
+      .at(s * 0.72, -0.22, 0)
+      .box(0.56, 0.44, 0.1)
+      .pop();
+  m.mat('gold', 0.4, 0.95).push().at(0, 0.44, 0).ball(0.16, 5).pop();
+};

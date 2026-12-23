@@ -314,7 +314,7 @@ export default {
       0,
       1.9,
       'Sports Analysis',
-      'Research I want to do. Nothing has started yet, so the stadium is only half here.',
+      'Research I want to do. It is still a plan, so the stadium is only half here.',
     );
 
     // ---- On the drawing: two hoops, a net and a grandstand, still only in outline ----

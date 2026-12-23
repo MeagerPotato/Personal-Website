@@ -1,7 +1,24 @@
 // One world on the graphics card: its painted ball, its scenery, and how it turns.
-import { bake } from './bake.js';
+import { bake, small } from './bake.js';
 import { Scene } from './scene.js';
-import { RAD, spin, mul, compose, norm, cross, sub } from './math.js';
+import {
+  RAD,
+  spin,
+  mul,
+  compose,
+  norm,
+  cross,
+  sub,
+  add,
+  mulS,
+  clamp,
+  smooth,
+  ease,
+  standing,
+  quat,
+  slerp,
+  axesOf,
+} from './math.js';
 
 export class World {
   constructor(recipe) {
@@ -22,14 +39,18 @@ export class World {
   *load(r, W = 512) {
     const rec = this.recipe,
       S = new Scene(rec);
-    if (rec.build) rec.build(S);
-    yield 0;
+    if (rec.build) {
+      rec.build(S);
+      yield* S.work();
+    }
     if (rec.surface) {
       const map = yield* bake(rec, W, W / 2, rec.cloud ? S.spots : []);
       this.tex = {
         a: r.image(map.W, map.H, map.a, { repeat: true }),
         b: r.image(map.W, map.H, map.b, { repeat: true }),
       };
+      const s = small(map);
+      this.far = { a: r.image(s.W, s.H, s.a, { repeat: true }), b: r.level };
       yield 1;
     }
     this.spots = S.spots;
@@ -47,8 +68,29 @@ export class World {
       s = (day ? (t / day) * 2 * Math.PI : 0) + turned * RAD + (this.spinBy || 0);
     const x = spin(x0, y, s);
     this.axes = [x, y, cross(x, y)];
+    if (this.held) this.axes = axesOf(slerp(quat(this.axes), this.hand, this.held));
     this.m = compose(this.pos, this.axes, this.scale);
     return this;
+  }
+  /**
+   * Turn the globe by hand, until landmark `spot` stands upright before someone who looks from `yaw`
+   * and `pitch`; null lets go of it again. Returns which way is up there.
+   */
+  show(spot, yaw, pitch, dt, high = 34 * RAD) {
+    this.grip = clamp((this.grip || 0) + (spot ? dt : -dt) / 0.95);
+    this.held = smooth(0, 1, this.grip);
+    if (!spot) return null;
+    const c = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
+      u = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+    const y = add(mulS(c, Math.sin(high)), mulS(u, Math.cos(high))),
+      z = sub(mulS(c, Math.cos(high)), mulS(u, Math.sin(high))),
+      x = cross(y, z),
+      l = standing(spot.up, spot.face);
+    const goal = quat(
+      [0, 1, 2].map((i) => [0, 1, 2].map((r) => x[r] * l[0][i] + y[r] * l[1][i] + z[r] * l[2][i])),
+    );
+    this.hand = this.held < 0.03 ? goal : slerp(this.hand, goal, ease(4.5, dt));
+    return y;
   }
   /** How much further to turn so that place n faces `yaw` at time t. */
   facing(n, yaw, t) {
@@ -63,11 +105,15 @@ export class World {
       r = (this.R + h) * this.scale;
     return [0, 1, 2].map((k) => this.pos[k] + (x[k] * n[0] + y[k] * n[1] + z[k] * n[2]) * r);
   }
-  draw(r, t, sun, { lod = 0, detail = true } = {}) {
+  /** `far`: only a few pixels across, so its largest shapes and nothing on it. */
+  draw(r, t, sun, { lod = 0, far = false } = {}) {
     if (!this.ready) return;
     const c = this.recipe,
+      cloud = (c.cloud || 0) * (1 - (this.held || 0)), // the clouds part when we look closer
       R = this.R * this.scale,
       base = { sun, mid: this.pos, R, air: c.air ?? 0.8, amb: c.amb };
+    if (far && c.surface)
+      return r.ball({ ...base, R: this.R, m: this.m, tex: this.far, amb: 1.7, lod });
     if (c.surface)
       r.ball({
         ...base,
@@ -75,12 +121,12 @@ export class World {
         m: this.m,
         tex: this.tex,
         relief: c.relief ?? 1,
-        cloud: c.cloud,
+        cloud,
         cloudTurn: t * 0.0016,
         lod,
         lamp: c.lamp,
       });
-    if (detail && this.ready) {
+    {
       const ball = c.surface ? R : 0;
       if (this.scenery)
         r.model({ ...base, R: ball, mesh: this.scenery, m: this.m, sway: c.sway || 0 });
@@ -97,13 +143,13 @@ export class World {
         });
       }
     }
-    if (c.cloud && !r.casting)
+    if (cloud > 0.02 && !r.casting)
       r.cloudShell({
         ...base,
         R: this.R,
         m: this.m,
         tex: this.tex,
-        cloud: c.cloud,
+        cloud,
         cloudMat: c.cloudMat,
         cloudTop: c.cloudTop,
         cloudTurn: t * 0.0016,

@@ -95,6 +95,14 @@ ol {
   padding: 12px 20px;
   pointer-events: none;
 }
+/* A few steps of shade, so that the bar reads over anything. */
+#top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -8px;
+  background: linear-gradient(#0b0d24c0 0 30%, #0b0d2490 30% 55%, #0b0d2458 55% 80%, #0b0d2428 80%);
+}
 #top > * {
   pointer-events: auto;
 }
@@ -103,13 +111,11 @@ ol {
   text-decoration: none;
   margin-right: auto;
   padding: 4px 6px;
-  transition: opacity 0.2s;
 }
 [data-view='home'] .me {
-  opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
 }
-nav {
+#top nav {
   display: flex;
 }
 #top {
@@ -119,19 +125,20 @@ nav {
     2px 0 0 var(--s0),
     -2px 0 0 var(--s0);
 }
-nav a {
+#top nav a {
   padding: 8px 12px;
   text-decoration: none;
   color: var(--soft);
   font-size: 23px;
 }
-nav a[aria-current] {
+#top nav a[aria-current] {
   color: var(--ink);
   box-shadow: inset 0 -3px var(--gold);
 }
 #sound {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
 }
@@ -156,7 +163,7 @@ nav a[aria-current] {
     -8px 4px 0;
 }
 @media (hover: hover) {
-  nav a:hover,
+  #top nav a:hover,
   .me:hover {
     color: #fff;
   }
@@ -241,7 +248,7 @@ nav a[aria-current] {
   visibility: visible;
   transition-delay: 0s;
 }
-html:not([data-view='home']) #title {
+html:not([data-view='home'], [data-view='plain']) #title {
   translate: -40px -50%;
 }
 #title h1 {
@@ -319,13 +326,13 @@ html:not([data-view='home']) #title {
   font-size: 17px;
 }
 
-/* ---- landmarks ---- */
+/* ---- landmarks: a small gold diamond on each, on the picture's own pixels ---- */
 .pin {
   position: absolute;
-  left: -14px;
-  top: -14px;
-  width: 28px;
-  height: 28px;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
   display: none;
   pointer-events: auto;
 }
@@ -335,15 +342,55 @@ html:not([data-view='home']) #title {
 .pin::before {
   content: '';
   position: absolute;
-  inset: 11px;
-  background: var(--ink);
-  box-shadow: 0 0 0 3px var(--s0);
-  transition:
-    inset 0.12s,
-    background 0.12s;
+  inset: 13px;
+  --p: 3px;
+  background: var(--gold);
+  /* A dark rim first, the diamond in it. */
+  box-shadow: none;
+  clip-path: polygon(
+    33.3% 0,
+    66.6% 0,
+    66.6% 16.6%,
+    83.3% 16.6%,
+    83.3% 33.3%,
+    100% 33.3%,
+    100% 66.6%,
+    83.3% 66.6%,
+    83.3% 83.3%,
+    66.6% 83.3%,
+    66.6% 100%,
+    33.3% 100%,
+    33.3% 83.3%,
+    16.6% 83.3%,
+    16.6% 66.6%,
+    0 66.6%,
+    0 33.3%,
+    16.6% 33.3%,
+    16.6% 16.6%,
+    33.3% 16.6%
+  );
+  background:
+    linear-gradient(#fff3cf 0 0) 6px 6px / 3px 3px no-repeat,
+    linear-gradient(var(--gold) 0 0) 6px 3px / 6px 12px no-repeat,
+    linear-gradient(var(--gold) 0 0) 3px 6px / 12px 6px no-repeat,
+    #0b0d24;
+  animation: pulse 2.4s steps(2, jump-none) infinite;
+}
+@keyframes pulse {
+  0%,
+  60% {
+    scale: 1;
+  }
+  75%,
+  85% {
+    scale: 1.34;
+  }
+  100% {
+    scale: 1;
+  }
 }
 .pin[aria-pressed='true']::before {
-  background: var(--gold);
+  display: none;
 }
 .pin span {
   position: absolute;
@@ -354,8 +401,8 @@ html:not([data-view='home']) #title {
 }
 @media (hover: hover) {
   .pin:hover::before {
-    inset: 8px;
-    background: var(--gold);
+    animation: none;
+    scale: 1.34;
   }
 }
 #tip {
@@ -365,9 +412,14 @@ html:not([data-view='home']) #title {
   top: 0;
   width: max-content;
   max-width: 300px;
+  pointer-events: none;
+}
+#tip[hidden] {
+  display: none;
+}
+#tip > div {
   padding: 9px 13px 11px;
   background: var(--s0);
-  pointer-events: none;
   display: grid;
   gap: 2px;
   line-height: 1.18;
@@ -388,12 +440,85 @@ html:not([data-view='home']) #title {
     0 calc(100% - 4px)
   );
 }
-#tip[hidden] {
-  display: none;
+/* The line from a caption up to what it is about. */
+#tip::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--at) - 2px);
+  top: calc(-1 * var(--line));
+  width: 4px;
+  height: var(--line);
+  background: repeating-linear-gradient(var(--gold) 0 4px, transparent 4px 8px);
 }
 #tip strong {
   font: 25px/1 'Jersey Big';
   color: var(--gold);
+}
+
+/* ---- in flight: the systems out of the window ---- */
+.edge {
+  position: fixed;
+  z-index: 1;
+  top: calc(34% + var(--i) * 40px);
+  padding: 8px 20px;
+  font-size: 21px;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--tint, var(--s7));
+  text-shadow:
+    0 2px 0 var(--s0),
+    0 -2px 0 var(--s0),
+    2px 0 0 var(--s0),
+    -2px 0 0 var(--s0);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+.edge[data-on] {
+  opacity: 0.85;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.edge[data-side='left'] {
+  left: 14px;
+}
+.edge[data-side='right'] {
+  right: 14px;
+}
+.edge::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  margin-top: -8px;
+  width: 8px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(
+    0 8px,
+    4px 8px,
+    4px 4px,
+    8px 4px,
+    8px 0,
+    8px 16px,
+    8px 12px,
+    4px 12px,
+    4px 8px
+  );
+}
+.edge[data-side='left']::before {
+  left: 4px;
+}
+.edge[data-side='right']::before {
+  right: 4px;
+  scale: -1 1;
+}
+@media (hover: hover) {
+  .edge:hover {
+    opacity: 1;
+    color: #fff;
+  }
 }
 
 /* ---- the text of a world ---- */
@@ -402,10 +527,6 @@ html:not([data-view='home']) #title {
   position: fixed;
   z-index: 2;
   background: var(--s1);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--s4) transparent;
   visibility: hidden;
   opacity: 0;
   transition:
@@ -419,8 +540,39 @@ html:not([data-view='home']) #title {
   bottom: 20px;
   width: clamp(400px, 38vw, 600px);
   translate: 60px 0;
-  padding: 30px 34px 40px;
-  --cut: 8px;
+  display: flex;
+  flex-direction: column;
+}
+/* What scrolls fades out at both ends, in steps. */
+#text,
+#list {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--s4) transparent;
+}
+#text {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 34px 44px;
+}
+#text,
+#systems {
+  --fade: #0004 0 4px, #0008 4px 8px, #000c 8px 12px, #000 12px;
+  mask-image: linear-gradient(var(--fade)), linear-gradient(to top, var(--fade));
+  mask-composite: intersect;
+}
+#strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 12px 8px 34px;
+  color: var(--s6);
+}
+#strip a {
+  color: var(--s7);
+  text-underline-offset: 3px;
 }
 #panel,
 #list {
@@ -455,16 +607,13 @@ html:not([data-view='home']) #title {
   transition-delay: 0s;
 }
 #close {
-  position: sticky;
-  top: 0;
-  float: right;
-  margin: -6px -10px 0 16px;
-  padding: 8px 12px;
+  flex: none;
+  min-height: 44px;
+  padding: 8px 16px;
   color: var(--s7);
   background: var(--s3);
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1;
-  z-index: 1;
 }
 @media (hover: hover) {
   #close:hover {
@@ -475,10 +624,6 @@ html:not([data-view='home']) #title {
 #page h1 {
   font-size: clamp(46px, 4.4vw, 68px);
   color: #fff;
-}
-#page .where {
-  color: var(--s6);
-  margin-top: 8px;
 }
 #page .lede {
   font-size: 24px;
@@ -508,7 +653,7 @@ html:not([data-view='home']) #title {
   color: #fff;
 }
 #page section {
-  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 62%, var(--s7));
 }
 #page p + p,
 #page ul + p,
@@ -621,14 +766,14 @@ html:not([data-view='home']) #title {
   bottom: 20px;
   width: clamp(300px, 25vw, 370px);
   translate: -60px 0;
-  padding: 26px 26px 34px;
+  padding: 20px 26px 24px;
 }
 #list h1 {
-  font-size: 52px;
+  font-size: 46px;
 }
 #list h2 {
-  font-size: 30px;
-  margin: 22px 0 4px;
+  font-size: 29px;
+  margin: 13px 0 1px;
 }
 #list a {
   display: flex;
@@ -636,7 +781,7 @@ html:not([data-view='home']) #title {
   align-items: baseline;
   gap: 10px;
   text-decoration: none;
-  padding: 5px 8px;
+  padding: 3px 8px;
   margin-inline: -8px;
 }
 #list ul ul {
@@ -650,17 +795,20 @@ html:not([data-view='home']) #title {
 #list li.moon a {
   color: var(--soft);
 }
-[data-space='software'] h2 {
-  color: #66aee2;
+[data-space='software'] {
+  --tint: #66aee2;
 }
-[data-space='hardware'] h2 {
-  color: #e08150;
+[data-space='hardware'] {
+  --tint: #e08150;
 }
-[data-space='hackathons'] h2 {
-  color: #b987e2;
+[data-space='hackathons'] {
+  --tint: #b987e2;
 }
-[data-space='research'] h2 {
-  color: #6fc49c;
+[data-space='research'] {
+  --tint: #6fc49c;
+}
+#list h2 {
+  color: var(--tint);
 }
 @media (hover: hover) {
   #list a:hover {
@@ -772,8 +920,8 @@ kbd {
   .me {
     font-size: 30px;
   }
-  nav a {
-    padding: 8px 7px;
+  #top nav a {
+    padding: 12px 7px;
     font-size: 20px;
   }
   [data-view='home'] .me {
@@ -790,7 +938,7 @@ kbd {
     bottom: max(34px, env(safe-area-inset-bottom));
     translate: none;
   }
-  html:not([data-view='home']) #title {
+  html:not([data-view='home'], [data-view='plain']) #title {
     translate: 0 30px;
   }
   #title h1 {
@@ -811,7 +959,6 @@ kbd {
     width: auto;
     height: 54%;
     translate: 0 60px;
-    padding: 22px 20px calc(30px + env(safe-area-inset-bottom));
     clip-path: polygon(
       0 8px,
       4px 8px,
@@ -827,8 +974,22 @@ kbd {
       0 100%
     );
   }
+  #strip {
+    padding: 10px 10px 6px 20px;
+  }
+  #text {
+    padding: 10px 20px calc(30px + env(safe-area-inset-bottom));
+  }
   #list {
     height: 40%;
+    padding: 18px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+  #list a {
+    padding-block: 7px;
+  }
+  .edge {
+    top: auto;
+    bottom: 150px;
   }
   #list h1 {
     display: none;
@@ -846,9 +1007,24 @@ kbd {
     bottom: 92px;
   }
 }
+/* The smallest phones. */
+@media (max-width: 400px) {
+  #top {
+    padding-inline: 8px 2px;
+  }
+  .me {
+    font-size: 26px;
+    padding-inline: 2px;
+  }
+  #top nav a {
+    padding-inline: clamp(3px, 1.4vw, 6px);
+    font-size: 18px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before {
+    animation: none !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
   }
@@ -859,7 +1035,8 @@ kbd {
   overflow: auto;
   height: auto;
 }
-[data-view='plain'] :is(#sky, #names, #pins, #sound, #close, #prompt, #hint, #tomap, #list > h1) {
+[data-view='plain']
+  :is(#sky, #names, #pins, #edges, #sound, #close, #prompt, #hint, #tomap, #list > h1) {
   display: none;
 }
 [data-view='plain'] main {
@@ -867,7 +1044,7 @@ kbd {
   margin: 0 auto;
   padding: 90px 22px 60px;
 }
-[data-view='plain'] :is(#title, #panel, #list) {
+[data-view='plain'] :is(#title, #panel, #list, #strip, #text) {
   position: static;
   width: auto;
   height: auto;
@@ -877,6 +1054,11 @@ kbd {
   visibility: visible;
   background: none;
   clip-path: none;
+  mask: none;
+  overflow: visible;
+}
+[data-view='plain'] #panel {
+  display: block;
 }
 [data-view='plain'] #list {
   margin-top: 50px;

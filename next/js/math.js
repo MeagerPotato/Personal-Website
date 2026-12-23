@@ -124,6 +124,44 @@ export function standing(up, heading = 0) {
 /** Column vectors a times b, both 3x3. */
 export const mul3 = (a, b) =>
   b.map((c) => [0, 1, 2].map((i) => a[0][i] * c[0] + a[1][i] * c[1] + a[2][i] * c[2]));
+/** Axes (three column vectors) to a quaternion [x, y, z, w], and back. */
+export function quat([x, y, z]) {
+  const q = [
+    1 + x[0] - y[1] - z[2],
+    1 - x[0] + y[1] - z[2],
+    1 - x[0] - y[1] + z[2],
+    1 + x[0] + y[1] + z[2],
+  ].map((v) => Math.sqrt(Math.max(0, v)) / 2);
+  // The largest one is sure; the others follow from it.
+  const k = q.indexOf(Math.max(...q)),
+    s = 1 / (4 * q[k]);
+  const [a, b, c] = [y[2] - z[1], z[0] - x[2], x[1] - y[0]],
+    [d, e, f] = [x[1] + y[0], z[0] + x[2], y[2] + z[1]];
+  return [
+    [q[0], d * s, e * s, a * s],
+    [d * s, q[1], f * s, b * s],
+    [e * s, f * s, q[2], c * s],
+    [a * s, b * s, c * s, q[3]],
+  ][k];
+}
+export const axesOf = ([x, y, z, w]) => [
+  [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+  [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
+  [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)],
+];
+/** From turn a to turn b, the short way round. */
+export function slerp(a, b, t) {
+  let d = a.reduce((s, v, i) => s + v * b[i], 0);
+  const k = d < 0 ? -1 : 1;
+  d = Math.min(1, d * k);
+  const o = Math.acos(d),
+    s = Math.sin(o),
+    u = s < 1e-4 ? 1 - t : Math.sin((1 - t) * o) / s,
+    v = (s < 1e-4 ? t : Math.sin(t * o) / s) * k;
+  const q = a.map((x, i) => x * u + b[i] * v),
+    l = Math.hypot(...q);
+  return q.map((x) => x / l);
+}
 /** World to screen: x, y in 0..1 (y down), w the distance along the view. */
 export function project(vp, p) {
   const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];

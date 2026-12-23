@@ -20,6 +20,7 @@ export class UI {
     this.app = app;
     this.root = document.documentElement;
     this.panel = $('#panel');
+    this.text = $('#text'); // the part of it that scrolls
     this.page = $('#page');
     this.list = $('#list');
     this.tip = $('#tip');
@@ -53,8 +54,10 @@ export class UI {
       const on = app.sound.toggle();
       $('#sound').setAttribute('aria-pressed', on);
     });
-    this.panel.addEventListener('scroll', () => this.read(), { passive: true });
-    for (const a of document.querySelectorAll('nav a, .keys a, #list a'))
+    this.text.addEventListener('scroll', () => this.read(), { passive: true });
+    this.edges = $('#edges');
+    this.away = new Map();
+    for (const a of document.querySelectorAll('#top nav a, .keys a, #list a'))
       a.addEventListener('click', () => app.sound.tick());
   }
 
@@ -71,6 +74,9 @@ export class UI {
     this.list.addEventListener('focusin', (e) => {
       const a = e.target.closest('[data-b]');
       if (a) this.app.hot = BODY[a.dataset.b];
+    });
+    this.list.addEventListener('focusout', () => {
+      this.app.hot = null;
     });
   }
 
@@ -97,7 +103,7 @@ export class UI {
       : view === 'map'
         ? 'Projects, Allen'
         : 'Allen';
-    for (const a of document.querySelectorAll('nav a')) {
+    for (const a of document.querySelectorAll('#top nav a')) {
       const mine = a.hash.slice(1),
         on = mine === id || (mine === 'projects' && (view === 'map' || (p && p.kind !== 'page')));
       if (on) a.setAttribute('aria-current', mine === id ? 'page' : 'true');
@@ -123,8 +129,9 @@ export class UI {
     if (w) this.marks(w.spots);
   }
   write(p, b) {
+    $('#where').innerHTML = whereHtml(p, b);
     this.page.innerHTML = pageHtml(p, b);
-    this.panel.scrollTop = 0;
+    this.text.scrollTop = 0;
     wire(this.page);
     if (this.ready) $('h1', this.page).focus({ preventScroll: true });
   }
@@ -180,12 +187,12 @@ export class UI {
   }
   /** Scrolling to a part of the text turns the world to the place it is about. */
   read() {
-    const top = this.panel.getBoundingClientRect().top,
-      half = this.panel.clientHeight * 0.45;
+    const top = this.text.getBoundingClientRect().top,
+      half = this.text.clientHeight * 0.45;
     let now = null;
     for (const s of this.page.querySelectorAll('[data-part]'))
       if (s.getBoundingClientRect().top - top < half) now = s.dataset.part;
-    if (this.panel.scrollTop < 40) now = null;
+    if (this.text.scrollTop < 40) now = null;
     if (now === this.part) return;
     this.part = now;
     const key = PLACES[now] || now,
@@ -216,10 +223,74 @@ export class UI {
     }
     return this.room;
   }
+  /** Does this one show its name just now? */
+  named(b) {
+    return this.labels.some((l) => l.b === b && l.on);
+  }
   leave(url) {
     window.open(url, '_blank', 'noopener');
   }
 
+  /** What a landmark is, beside it or under it with a line up to it: never on top of it. */
+  caption(app, pin, x0, x1, y1) {
+    const w = app.worlds[app.id],
+      { tw, th } = this,
+      // How large the landmark is on screen: it is about as wide as it is tall, and never tiny.
+      unit = app.H / 2 / (Math.tan(app.cam.fov / 2) * app.cam.dist),
+      half = clamp(Math.max(pin.s.h, w.R * 0.13) * unit * 0.8, 20, app.H * 0.3),
+      foot = pin.y + pin.s.h * unit * 0.5; // the pin is at its top
+    let x = pin.x + half + 18,
+      y = foot - th / 2,
+      line = 0;
+    if (app.focus || x + tw > x1 - 12) {
+      x = pin.x - tw / 2;
+      y = Math.min(foot + half + (app.wide ? 44 : 26), y1 - th - (app.wide ? 24 : 12));
+      line = 22;
+    }
+    x = clamp(x, x0 + 12, Math.max(x0 + 12, x1 - tw - 12));
+    this.tip.style.translate = `${Math.round(x)}px ${Math.round(Math.max(y, 64))}px`;
+    this.tip.style.setProperty('--line', line + 'px');
+    this.tip.style.setProperty('--at', Math.round(clamp(pin.x - x, 14, tw - 14)) + 'px');
+  }
+  /** In flight: the systems that are out of the window, by name, on the side where they are. */
+  compass(app, flying) {
+    const rows = [[], []];
+    if (flying)
+      for (const e of app.seen) {
+        const { b } = e;
+        if ((b.kind !== 'sun' && b.id !== 'about') || (e.on && e.w > 0)) continue;
+        const v = sub(e.p, app.cam.eye),
+          side = dot(v, app.r.right),
+          turn = Math.atan2(Math.abs(side), dot(v, app.r.fwd));
+        rows[side > 0 ? 1 : 0].push([turn, b]);
+      }
+    const want = new Map();
+    rows.forEach((r, side) =>
+      r
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, app.wide ? 3 : 1)
+        .forEach(([, b], i) => want.set(b, [side, i])),
+    );
+    for (const { b } of this.labels) {
+      if (b.kind !== 'sun' && b.id !== 'about') continue;
+      let el = this.away.get(b);
+      const at = want.get(b);
+      if (!at && !el) continue;
+      if (!el) {
+        el = h('a', { className: 'edge', textContent: nameOf(b), href: '#' + b.id });
+        el.dataset.space = b.space;
+        this.edges.append(el);
+        this.away.set(b, el);
+      }
+      const key = at ? at.join() : '';
+      if (el.key === key) continue;
+      el.key = key;
+      el.toggleAttribute('data-on', !!at);
+      if (!at) continue;
+      el.dataset.side = at[0] ? 'right' : 'left';
+      el.style.setProperty('--i', at[1]);
+    }
+  }
   // ---- every frame ----
   frame(app, dt) {
     const { W, H, view } = app,
@@ -238,7 +309,7 @@ export class UI {
         e.on &&
         e.w > 0 &&
         ((map && (app.wide || l.b.kind === 'sun' || l.b.id === 'about')) ||
-          (flying && e.d < far && e.px > 5) ||
+          (flying && e.d < far && e.px > 5 && !covered(app, e)) ||
           (app.hot === l.b && view !== 'home'));
       if (
         view === 'at' &&
@@ -273,10 +344,10 @@ export class UI {
           k = 0;
         on = false;
         // Systems and planets always get a name on the map, if need be over a neighbour.
-        const all = map ? 8 : 1,
+        const all = map ? 8 : flying ? 2 : 1,
           must = map && (l.b.kind === 'sun' || l.b.kind === 'planet') ? 8 : 0;
         for (; k < all + must && !on; k++) {
-          [x, y] = tries[map ? (k + (l.side || 0)) % 8 : 0].map(Math.round);
+          [x, y] = tries[(k + (l.side || 0)) % Math.max(all, 1)].map(Math.round);
           box = [x - l.w / 2 - 3, y - 1, x + l.w / 2 + 3, y + l.h + 1];
           on =
             box[0] > x0 &&
@@ -285,7 +356,7 @@ export class UI {
             box[3] < y1 &&
             !boxes.some((q) => q[0] < box[2] && q[2] > box[0] && q[1] < box[3] && q[3] > box[1]) &&
             !(
-              map &&
+              (map || flying) &&
               k < all &&
               app.seen.some(
                 (q) =>
@@ -296,7 +367,7 @@ export class UI {
               )
             );
         }
-        if (on && map) l.side = (k - 1 + (l.side || 0)) % 8;
+        if (on) l.side = (k - 1 + (l.side || 0)) % all;
         if (!on && hot) {
           [x, y] = tries[0].map(Math.round);
           box = [x, y, x, y];
@@ -313,6 +384,7 @@ export class UI {
       }
       if (on) l.el.toggleAttribute('data-hot', app.hot === l.b);
     }
+    this.compass(app, flying);
     // Landmarks on the side that faces us.
     const w = app.worlds[app.id];
     let shown = null;
@@ -330,7 +402,7 @@ export class UI {
           (!app.focus || app.focus === p.s) &&
           x < x1 - 10 &&
           y < y1 - 10 &&
-          !taken.some((o) => Math.hypot(o.x - x, o.y - y) < 30);
+          !taken.some((o) => Math.hypot(o.x - x, o.y - y) < 34);
         p.on = on;
         p.el.toggleAttribute('data-on', on);
         if (on) {
@@ -351,15 +423,18 @@ export class UI {
       this.tip.hidden = !shown;
       if (shown) {
         this.tip.replaceChildren(
-          h('strong', { textContent: shown.s.title }),
-          h('span', { textContent: shown.s.text }),
+          h(
+            'div',
+            {},
+            h('strong', { textContent: shown.s.title }),
+            h('span', { textContent: shown.s.text }),
+          ),
         );
         this.tw = this.tip.offsetWidth;
         this.th = this.tip.offsetHeight;
       }
     }
-    if (shown)
-      this.tip.style.translate = `${Math.round(clamp(shown.x - this.tw / 2, x0 + 12, Math.max(x0 + 12, x1 - this.tw - 12)))}px ${Math.round(shown.y - this.th - 16 < 64 ? shown.y + 18 : shown.y - this.th - 16)}px`;
+    if (shown) this.caption(app, shown, x0, x1, y1);
     // Somewhere to land?
     let near = null;
     if (flying && !app.away) {
@@ -388,6 +463,9 @@ export class UI {
   }
 }
 const rank = (b) => ({ sun: 0, planet: 1, station: 2, moon: 3 })[b.kind];
+/** Its middle is behind something nearer. */
+const covered = (app, e) =>
+  app.seen.some((q) => q !== e && q.on && q.d < e.d && Math.hypot(e.x - q.x, e.y - q.y) < q.px);
 /** Behind the world we are at. */
 const hidden = (app, e) => {
   const m = app.seen.find((q) => q.b.id === app.id);
@@ -416,6 +494,13 @@ function listHtml() {
       `<section data-space="${s}"><h2><a href="#${s}" data-b="${s}">${esc(nameOf(BODY[s]))}</a></h2><ul>${inside(s).map(row).join('')}</ul></section>`,
   ).join('');
 }
+/** What this world is, for the strip over its text. */
+const whereHtml = (p, b) =>
+  b.around
+    ? `${b.kind === 'moon' ? 'A moon of' : 'Orbits'} <a href="#${b.around}">${esc(nameOf(BODY[b.around]))}</a>`
+    : b.kind === 'sun'
+      ? 'A solar system'
+      : 'My home planet';
 /** A page: its text, its facts and what goes round it. */
 function pageHtml(p, b) {
   const kids = inside(b.id).filter((k) => PAGES[k.id] && PAGES[k.id].kind === 'project');
@@ -425,11 +510,7 @@ function pageHtml(p, b) {
     ['Role', p.role],
     ['Built with', p.stack && p.stack.join(', ')],
   ].filter(([, v]) => v);
-  const orbit =
-    b.around && PAGES[b.around] && p.kind === 'project'
-      ? `<p class="where">${b.kind === 'moon' ? 'A moon of' : 'Orbits'} <a href="#${b.around}">${esc(nameOf(BODY[b.around]))}</a></p>`
-      : '';
-  return `<header><h1 tabindex="-1">${esc(p.title)}</h1>${orbit}${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}</header>
+  return `<header><h1 tabindex="-1">${esc(p.title)}</h1>${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}</header>
     ${p.id === 'contact' ? CONTACT : ''}${p.id === 'resume' ? `<p class="keys"><a class="key" href="${RESUME}" target="_blank" rel="noopener">Open the PDF</a></p>` : ''}
     ${p.links && p.links.length ? `<p class="keys">${p.links.map(([t, u], i) => `<a class="key${i ? ' quiet' : ''}" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</p>` : ''}
     ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -456,11 +537,12 @@ export function plain() {
   paint(root, 'home');
   const show = () => {
     const id = location.hash.slice(1),
-      p = PAGES[id];
+      p = Object.hasOwn(PAGES, id) && PAGES[id];
     root.dataset.view = 'plain';
     root.toggleAttribute('data-page', !!p);
     $('#panel').inert = !p;
     $('#list').inert = !!p;
+    $('#where').innerHTML = p ? whereHtml(p, BODY[id]) : '';
     $('#page').innerHTML = p ? pageHtml(p, BODY[id]) : '';
     wire($('#page'));
     paint(root, p ? BODY[id].space : 'home');

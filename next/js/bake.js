@@ -65,6 +65,27 @@ export function* bake(world, W, H, spots = [], rowsPerStep = 8) {
   }
   return { W, H, a, b };
 }
+/** The same map for a world seen small: one colour for every patch, whichever covers most of it. */
+export function small({ W, H, a }, k = 16) {
+  const w = W / k,
+    h = H / k,
+    out = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const seen = new Map();
+      for (let y = 0; y < k; y += 2)
+        for (let x = 0; x < k; x += 2) {
+          const o = ((j * k + y) * W + i * k + x) * 4,
+            e = seen.get(a[o]) || [0, 0];
+          e[0]++;
+          e[1] += a[o + 1];
+          seen.set(a[o], e);
+        }
+      const [row, [n, tone]] = [...seen].reduce((p, e) => (e[1][0] > p[1][0] ? e : p));
+      out.set([row, 128 + (tone / n - 128) * 0.5, 0, 0], (j * w + i) * 4);
+    }
+  return { W: w, H: h, a: out };
+}
 /** The ground height at n, in radii, straight from the recipe. */
 export function groundAt(world, n) {
   const s = { mat: 'rock', tone: 0, h: 0, glow: 0, wet: 0 };

@@ -1,5 +1,6 @@
 // What is where. Every place is a function of time, so nothing has to be stored or kept in step.
 import { rng } from './noise.js';
+import { RAD, smooth } from './math.js';
 
 /** Suns stand still. `reach` is how far a system's colour spreads over the disc of the galaxy. */
 export const SYSTEMS = {
@@ -12,9 +13,10 @@ export const SYSTEMS = {
 /**
  * id: the page it opens (and the name in the address). world: its file in worlds/ if not the same.
  * around, orbit, phase (degrees), period (seconds): where it goes round. y: height over the disc.
+ * tint: its main colour, for the plain ball that stands in for it until it is painted.
  */
 export const BODIES = [
-  { id: 'about', world: 'home', kind: 'planet', space: 'home', name: 'Home', R: 10 },
+  { id: 'about', world: 'home', kind: 'planet', space: 'home', name: 'Home', R: 10, tint: 'sea' },
   {
     id: 'resume',
     kind: 'station',
@@ -84,6 +86,7 @@ export const BODIES = [
     phase: 200,
     period: 1500,
     R: 7,
+    tint: 'steel',
   },
   {
     id: 'days2meet',
@@ -94,6 +97,7 @@ export const BODIES = [
     phase: 318,
     period: 2100,
     R: 9,
+    tint: 'meadow',
   },
   {
     id: 'canadian-fish-demo',
@@ -104,6 +108,7 @@ export const BODIES = [
     phase: 98,
     period: 2900,
     R: 9.5,
+    tint: 'sea',
   },
   {
     id: 'fishai',
@@ -115,6 +120,7 @@ export const BODIES = [
     period: 420,
     y: 2,
     R: 5.5,
+    tint: 'deep',
   },
   {
     id: 'fish-onboarding',
@@ -126,6 +132,7 @@ export const BODIES = [
     period: 560,
     y: -2,
     R: 4.5,
+    tint: 'shoal',
   },
   {
     id: 'fish-online',
@@ -137,6 +144,7 @@ export const BODIES = [
     period: 700,
     y: 1,
     R: 4.5,
+    tint: 'deep',
   },
 
   {
@@ -157,6 +165,7 @@ export const BODIES = [
     phase: 40,
     period: 1600,
     R: 9.5,
+    tint: 'dune',
   },
   {
     id: 'robotics',
@@ -167,6 +176,7 @@ export const BODIES = [
     phase: 236,
     period: 2200,
     R: 8.5,
+    tint: 'clay',
   },
 
   {
@@ -187,6 +197,7 @@ export const BODIES = [
     phase: 75,
     period: 1500,
     R: 6.5,
+    tint: 'slate',
   },
   {
     id: 'hackathons-at-berkeley',
@@ -197,6 +208,7 @@ export const BODIES = [
     phase: 170,
     period: 1900,
     R: 9,
+    tint: 'dune',
   },
   {
     id: 'hackgt-13',
@@ -207,6 +219,7 @@ export const BODIES = [
     phase: 292,
     period: 2300,
     R: 6.5,
+    tint: 'ice',
   },
   {
     id: 'corgi',
@@ -217,6 +230,7 @@ export const BODIES = [
     phase: 38,
     period: 2800,
     R: 8,
+    tint: 'grass',
   },
 
   {
@@ -237,6 +251,7 @@ export const BODIES = [
     phase: 65,
     period: 1700,
     R: 8,
+    tint: 'iron',
   },
   {
     id: 'kalshi',
@@ -248,6 +263,7 @@ export const BODIES = [
     period: 400,
     y: 1.5,
     R: 4.5,
+    tint: 'iron',
   },
 ];
 export const BODY = Object.fromEntries(BODIES.map((b) => [b.id, b]));
@@ -256,8 +272,11 @@ BODIES.forEach((b, i) => {
 });
 
 /** How much larger things are drawn on the star map, so that a planet is still a planet from there. */
-const BIG = { planet: 2.9, moon: 2.3, station: 3, sun: 1.55 };
-export const sizeOf = (b, map) => 1 + (BIG[b.kind] - 1) * map;
+const BIG = { planet: 3.1, moon: 2.6, sun: 1.6 };
+/** And how much larger from afar: a painter's perspective, true again by the time one gets there. */
+const AFAR = { planet: 0.55, moon: 0.2, station: 0.2, sun: 0.35 };
+export const sizeOf = (b, map, far = 0) =>
+  1 + ((BIG[b.kind] || 11 / b.R) - 1) * map + AFAR[b.kind] * smooth(70, 240, far) * (1 - map);
 
 /** Where body b is at time t. `map` (0..1) spreads moons out with the size their planet is drawn at. */
 export function placeOf(b, t, map = 0) {
@@ -285,3 +304,32 @@ export function spaceAt(x, z) {
   }
   return w;
 }
+/** The ring the ship circles body b on: its middle, two axes, its radius and how long a round takes. */
+export function ringOf(b) {
+  let x = [1, 0, 0],
+    z = [0, Math.sin(14 * RAD), Math.cos(14 * RAD)],
+    k = b.kind === 'station' ? 2.3 : 1.42;
+  if (b.id === 'about') {
+    // Home fills the first screen: there the ring stands up, across its face and back behind it,
+    // so that the ship never flies through the words beside it.
+    const y = viewYaw(b, 0),
+      lean = 44 * RAD;
+    x = [Math.sin(y), 0, Math.cos(y)];
+    z = [Math.cos(y) * Math.sin(lean), Math.cos(lean), -Math.sin(y) * Math.sin(lean)];
+    k = 1.3;
+  }
+  return (t) => ({ mid: placeOf(b, t), r: b.R * k + 1.6, period: 15 + b.R, x, z });
+}
+/** From where a body is looked at: a little round from its sun, so that it has a day and a night. */
+export function viewYaw(b, t) {
+  const p = placeOf(b, t),
+    s = sunOf(b);
+  return Math.atan2(s[0] - p[0], s[2] - p[2]) + 1.02;
+}
+/** What the ship keeps clear of. By hand it stays further from a sun, which would fill the window. */
+export const wallsAt = (t, byHand) =>
+  BODIES.map((b) => ({
+    id: b.id,
+    p: placeOf(b, t),
+    r: b.R * (b.kind === 'station' ? 1.4 : byHand && b.kind === 'sun' ? 1.6 : 1.22) + 1.6,
+  }));

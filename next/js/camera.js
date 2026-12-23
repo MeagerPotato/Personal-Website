@@ -18,7 +18,10 @@ export class Camera {
   constructor() {
     this.s = null;
   }
-  /** to: { at, dist, yaw, pitch, fov, shift }. time: about how long it takes to get there. */
+  /**
+   * to: { at, dist, yaw, pitch, fov, shift }. time: about how long it takes to get there; `quick`
+   * and `swing` are the same for the place it looks at and for the way it turns.
+   */
   step(to, time, dt, cut = false) {
     const goal = {
       x: to.at[0],
@@ -34,14 +37,9 @@ export class Camera {
     if (!this.s || cut)
       this.s = Object.fromEntries(Object.entries(goal).map(([k, x]) => [k, { x, v: 0 }]));
     const s = this.s;
-    s.yaw.x = near(s.yaw.x, goal.yaw);
-    for (const k in goal)
-      follow(
-        s[k],
-        goal[k],
-        k === 'fov' ? 0.5 : to.quick && 'xyz'.includes(k) ? to.quick : time,
-        dt,
-      );
+    goal.yaw = near(s.yaw.x, goal.yaw); // the short way round
+    const pace = { x: to.quick, y: to.quick, z: to.quick, yaw: to.swing, fov: 0.5 };
+    for (const k in goal) follow(s[k], goal[k], pace[k] || time, dt);
     this.at = [s.x.x, s.y.x, s.z.x];
     const d = Math.exp(s.dist.x),
       p = clamp(s.pitch.x, -80 * RAD, 88 * RAD),

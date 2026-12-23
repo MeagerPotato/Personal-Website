@@ -5,8 +5,20 @@ import { World } from './world.js';
 import { stars, streaks } from './stars.js';
 import { Mesh } from './mesh.js';
 import { M } from './palette.js';
-import { BODIES, BODY, SYSTEMS, placeOf, sunOf, sizeOf, spaceAt } from './galaxy.js';
+import {
+  BODIES,
+  BODY,
+  SYSTEMS,
+  placeOf,
+  sunOf,
+  sizeOf,
+  spaceAt,
+  ringOf,
+  viewYaw,
+  wallsAt,
+} from './galaxy.js';
 import { Ship, hull, flame } from './ship.js';
+import { relay } from './models.js';
 import { Camera, follow } from './camera.js';
 import { UI, plain } from './ui.js';
 import { Sound } from './sound.js';
@@ -28,13 +40,20 @@ import {
 } from './math.js';
 
 const tan = Math.tan(FOV / 2),
-  START = 6;
+  START = 6,
+  // Everything listens through this, so that plain() can switch the whole galaxy off.
+  live = new AbortController(),
+  on = (el, type, f, o) => el.addEventListener(type, f, { signal: live.signal, ...o });
 
 class App {
   constructor() {
     this.canvas = document.getElementById('sky');
     this.r = new Renderer(this.canvas);
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    this.calm = still.matches;
+    on(still, 'change', () => {
+      this.calm = still.matches;
+    });
     this.t = START;
     this.map = { x: 0, v: 0 }; // 0 down among the planets, 1 on the star map
     this.worlds = {};
@@ -44,7 +63,7 @@ class App {
     this.streaks = streaks(this.r, this.stars);
     this.cam = new Camera();
     this.ship = new Ship([0, 0, 40]);
-    this.ship.ring = { id: 'about', goal: this.goal('about'), a: 0.4 };
+    this.ship.ring = { id: 'about', goal: ringOf(BODY.about), a: 0.4 };
     this.view = 'home';
     this.keys = new Set();
     this.hold = null;
@@ -56,8 +75,9 @@ class App {
     this.models();
     this.ui = new UI(this);
     this.input();
-    addEventListener('hashchange', () => this.route());
-    addEventListener('resize', () => this.size());
+    on(window, 'hashchange', () => this.route());
+    on(window, 'resize', () => this.size());
+    on(document, 'visibilitychange', () => this.sound.sleep(document.hidden));
     this.size();
     this.route(true);
   }
@@ -71,6 +91,7 @@ class App {
       };
     this.hull = make(hull);
     this.flame = make(flame);
+    this.relay = make(relay); // any station, from far away
     this.orbits = r.dots(2600, 'DYNAMIC_DRAW');
     this.trail = r.dots(120, 'DYNAMIC_DRAW');
     this.puffs = [];
@@ -86,22 +107,30 @@ class App {
     if (i > 0) this.queue.unshift(...this.queue.splice(i, 1));
   }
   async build(ms) {
-    if (this.busy) return;
+    if (this.busy || performance.now() < this.rest) return;
     if (!this.job) {
       const b = this.queue.shift();
       if (!b) return;
       this.busy = true;
-      const rec = (await import(`./worlds/${b.world || b.id}.js`)).default,
-        w = new World(rec);
+      try {
+        const again = b.missed ? '?' + b.missed : '', // a browser remembers a module that failed
+          w = new World((await import(`./worlds/${b.world || b.id}.js${again}`)).default);
+        w.phase = b.seed;
+        this.job = { b, w, run: w.load(this.r) };
+      } catch (e) {
+        // The connection dropped: the others first, then this one again.
+        b.missed = (b.missed || 0) + 1;
+        if (b.missed < 6) this.queue.push(b);
+        this.rest = performance.now() + 1500 * b.missed;
+        console.warn(e);
+      }
       this.busy = false;
-      w.phase = b.seed;
-      this.job = { b, w, run: w.load(this.r) };
+      if (!this.job) return;
     }
     const until = performance.now() + ms;
     while (performance.now() < until) {
       if (!this.job.run.next().done) continue;
       this.worlds[this.job.b.id] = this.job.w;
-      this.job.w.born = this.t;
       if (this.job.b.id === this.id) this.ui.marks(this.job.w.spots);
       this.job = null;
       return;
@@ -125,7 +154,8 @@ class App {
   }
   /** The address says what is open. */
   route(first = false) {
-    const name = decodeURIComponent(location.hash.slice(1)) || 'home';
+    const name = location.hash.slice(1) || 'home',
+      body = Object.hasOwn(BODY, name) && BODY[name];
     const view =
       name === 'home'
         ? 'home'
@@ -133,13 +163,12 @@ class App {
           ? 'fly'
           : name === 'map' || name === 'projects'
             ? 'map'
-            : BODY[name] && !BODY[name].url
+            : body && !body.url
               ? 'at'
               : 'home';
     const id = view === 'at' ? name : null,
       was = this.view;
-    this.focus = null;
-    this.hold = null;
+    this.focus = this.hold = this.hot = null;
     this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 };
     this.view = view;
     this.id = id;
@@ -148,14 +177,15 @@ class App {
       to = id || (view === 'home' ? 'about' : null);
     if (to && (first || this.calm)) {
       this.ship.trip = null;
-      this.ship.ring = { id: to, goal: this.goal(to), a: this.sunYaw(BODY[to]) + 0.4 };
+      this.ship.ring = { id: to, goal: ringOf(BODY[to]), a: viewYaw(BODY[to], this.t) - 0.6 };
       this.cut = true;
     } else if (to && here !== to && !(this.ship.trip && this.ship.trip.id === to)) {
-      this.ship.go(to, this.goal(to), this.t);
+      this.ship.go(to, ringOf(BODY[to]), this.t);
       this.sound.go(this.ship.trip.long);
     } else if (view === 'fly' && was !== 'fly') {
-      const from = BODY[here || (this.ship.trip && this.ship.trip.id) || 'about'];
-      this.away = { b: this.ahead(from), left: 2.4 };
+      // Coming from a world, the ship lifts off by itself; coming back from the map, it is as it was.
+      const from = first ? 'about' : here || (this.ship.trip && this.ship.trip.id);
+      this.away = from && !this.calm ? { b: this.ahead(BODY[from]), left: 2.4 } : null;
       this.ship.trip = this.ship.ring = null;
       if (first) this.cut = true;
     }
@@ -177,33 +207,23 @@ class App {
     const around = BODIES.filter((c) => c.around === b.id && c.kind === 'planet');
     return around.at(-1) || BODY.software;
   }
-  goal(id) {
-    const b = BODY[id],
-      a = 14 * RAD;
-    return (t) => ({
-      mid: placeOf(b, t),
-      r: b.R * (b.kind === 'station' ? 2.3 : 1.42) + 1.6,
-      period: 15 + b.R,
-      x: [1, 0, 0],
-      z: [0, Math.sin(a), Math.cos(a)],
-    });
-  }
-  sunYaw(b) {
-    const p = placeOf(b, this.t),
-      s = sunOf(b);
-    return Math.atan2(s[0] - p[0], s[2] - p[2]);
-  }
   /** The part of the window that is free for the picture: its middle, and the radius a ball gets. */
-  room() {
+  room(all = false) {
     const { W, H, wide } = this;
-    if (this.view === 'home')
+    if (this.view === 'home' && !all)
       return wide
         ? { x: W * 0.7, y: H * 0.52, r: Math.min(W * 0.235, H * 0.41) }
         : { x: W * 0.5, y: H * 0.36, r: Math.min(W * 0.4, H * 0.25) };
-    const p = this.far ? { left: 0, right: 0, bottom: 0 } : this.ui.taken(); // { right, left, bottom }
+    const p = all ? { left: 0, right: 0, bottom: 0 } : this.ui.taken();
     const w = W - p.left - p.right,
       h = H - p.bottom - 56;
-    return { x: p.left + w / 2, y: 56 + h / 2, r: Math.min(w * 0.36, h * 0.37), w, h };
+    return {
+      x: p.left + w / 2,
+      y: 56 + h / 2,
+      r: Math.max(8, Math.min(w * 0.36, h * 0.37)),
+      w: Math.max(w, 60),
+      h: Math.max(h, 60),
+    };
   }
   shiftTo(k) {
     return [(k.x / this.W) * 2 - 1, 1 - (k.y / this.H) * 2];
@@ -217,20 +237,16 @@ class App {
       ship = this.ship;
     follow(this.map, this.view === 'map' ? 1 : 0, this.calm ? 0.05 : 0.7, dt);
     let done = 1;
-    if (ship.trip) done = ship.follow(t, dt, this.solid(t));
+    if (ship.trip) done = ship.follow(t, dt, wallsAt(t));
     else if (ship.ring) ship.circle(t, dt * slow);
-    else if (this.view === 'fly') ship.fly(dt, this.steer(dt), this.solid(t));
+    else if (this.view === 'fly') ship.fly(dt, this.steer(dt), wallsAt(t, true));
     follow(
       this.fast,
       ship.trip ? clamp((ship.speed - 90) / 160) : clamp((ship.speed - 50) / 120) * 0.6,
       0.35,
       dt,
     );
-    if (this.far && done >= 0.58) {
-      this.far = false;
-      this.ui.arrive();
-      this.sound.land();
-    }
+    if (this.far && done >= 0.8) this.arrive();
     this.greet(dt, !ship.trip && !this.seen);
     this.look(dt, done);
     this.smoke(dt);
@@ -238,12 +254,11 @@ class App {
     this.draw(dt);
     this.ui.frame(this, dt);
   }
-  solid(t) {
-    return BODIES.map((b) => ({
-      id: b.id,
-      p: placeOf(b, t),
-      r: b.R * (b.kind === 'station' ? 1.4 : b.kind === 'sun' ? 1.6 : 1.22) + 1.6,
-    }));
+  /** The page, now: we are nearly there, or someone would rather not wait. */
+  arrive() {
+    this.far = false;
+    this.ui.arrive();
+    this.sound.land();
   }
   steer(dt) {
     const k = this.keys,
@@ -294,7 +309,7 @@ class App {
     if (!m.by) {
       const left = this.ship.trip ? this.ship.trip.t0 + this.ship.trip.long - this.t : 0;
       w.pos = placeOf(BODY[m.id], this.t);
-      m.by = w.facing(w.spots[0].up, this.sunYaw(BODY[m.id]) + 1.02 - 0.55, this.t + left) || 1e-6;
+      m.by = w.facing(w.spots[0].up, viewYaw(BODY[m.id], this.t) - 0.55, this.t + left) || 1e-6;
       m.was = w.spinBy || 0;
     }
     m.k = now ? 1 : Math.min(1, m.k + dt / 1.1);
@@ -302,7 +317,7 @@ class App {
     if (m.k === 1) this.meet = null;
   }
   /** From where to look at body b so that no other body is in the way: `yaw`, or as near it as there is. */
-  clear(b, what, at, dist, yaw, pitch) {
+  clear(b, at, dist, yaw, pitch) {
     const free = (off, room) => {
       const c = Math.cos(pitch),
         d = [Math.sin(yaw + off) * c, Math.sin(pitch), Math.cos(yaw + off) * c]; // from it to us
@@ -314,8 +329,7 @@ class App {
         return len(mad(v, d, -far)) > o.R * room + b.R * Math.max(0, 1 - far / dist);
       });
     };
-    const key = b.id + what;
-    if (!this.aside || this.aside.key !== key) this.aside = { key, off: 0 };
+    if (!this.aside || this.aside.id !== b.id) this.aside = { id: b.id, off: 0 };
     if (!free(this.aside.off, 1.05)) {
       const off = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3].find((o) =>
         free(o, 1.4),
@@ -327,44 +341,48 @@ class App {
   look(dt, done) {
     const { ship, turn, cam, H } = this,
       k = this.room(),
+      open = this.room(true),
       fit = (R, r) => (R * (H / 2)) / (tan * r);
     const dock = (b) => {
       const p = placeOf(b, this.t),
         pitch = (b.kind === 'station' ? 27 : 15) * RAD + turn.pitch,
-        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.15 : 1), k.r) * turn.zoom,
+        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.5 : 1), k.r) * turn.zoom,
         f = this.focus,
         w = this.worlds[b.id];
-      if (f && w) {
-        const n = norm(sub(w.place(f.up), w.pos)),
-          at = mad(p, n, b.R * 0.86),
-          dist = fit(b.R, k.r) * (this.wide ? 0.56 : 0.66) * turn.zoom,
-          tip = clamp(Math.asin(n[1]) * 0.8 + 0.42 + turn.pitch, -1.2, 1.35);
+      const yaw = this.clear(b, p, d, viewYaw(b, this.t), pitch) + turn.yaw,
+        up =
+          w && w.show(f, yaw, pitch, this.calm ? 9 : dt, b.kind === 'station' ? 1.05 : undefined);
+      if (up) {
+        // The landmark a little over the middle: its caption goes under it.
+        const tall = clamp(f.h * 0.62, b.R * 0.2, b.R * 0.34);
         return {
-          at,
-          dist,
-          yaw: this.clear(b, f.id, at, dist, Math.atan2(n[0], n[2]) + 0.35, tip) + turn.yaw,
-          pitch: tip,
+          at: mad(p, up, b.R * (w.recipe.surface ? 1.01 : 0.9) + f.h * 0.4),
+          dist: fit(tall, k.r * 0.66) * turn.zoom,
+          yaw,
+          pitch,
           fov: FOV,
-          shift: this.shiftTo(k),
+          shift: this.shiftTo({ x: k.x, y: k.y - (this.wide ? H * 0.06 : 30) }),
         };
       }
       return {
         at: p,
         dist: d,
-        yaw: this.clear(b, '', p, d, this.sunYaw(b) + 1.02, pitch) + turn.yaw,
+        yaw,
         pitch,
         fov: FOV,
         shift: this.shiftTo(k),
       };
     };
     const chase = () => ({
-      at: add3(ship.pos, mulS(ship.vel, 0.135), 2.5, mulS(ship.fwd, 6)),
+      // Low behind the ship, and the ship low in the window: what we fly towards stands over it.
+      at: add3(ship.pos, mulS(ship.vel, 0.135), 1.2, mulS(ship.fwd, 6)),
       dist: (this.wide ? 28 : 36) + clamp(ship.speed / 200) * 12,
       yaw: ship.heading + Math.PI,
-      pitch: 17 * RAD,
+      pitch: 9.5 * RAD,
       fov: FOV + 0.28 * this.fast.x,
-      shift: [this.shiftTo(k)[0], this.shiftTo(k)[1] - 0.02],
+      shift: [this.shiftTo(open)[0], this.shiftTo(open)[1] - (this.wide ? 0.34 : 0.2)],
       quick: 0.16,
+      swing: 0.3,
     });
     let to,
       time = 0.8;
@@ -380,7 +398,7 @@ class App {
       };
     } else if (ship.trip) {
       // Behind the ship, and as it comes in, round to where the world is seen from.
-      const k = smooth(0.52, 0.94, done),
+      const k = smooth(0.42, 0.9, done),
         c = chase(),
         d = dock(BODY[ship.trip.id]);
       const turnBy = Math.atan2(Math.sin(d.yaw - c.yaw), Math.cos(d.yaw - c.yaw));
@@ -390,8 +408,9 @@ class App {
         yaw: c.yaw + turnBy * k,
         pitch: lerp(c.pitch, d.pitch, k),
         fov: lerp(c.fov, d.fov, k),
-        shift: d.shift,
+        shift: mix(c.shift, d.shift, k),
         quick: 0.16,
+        swing: 0.45,
       };
       time = 0.5;
     } else if (this.view === 'fly') {
@@ -406,6 +425,8 @@ class App {
     } // the first look glides in
     this.shown = true;
     this.cut = false;
+    for (const id in this.worlds)
+      if (id !== (this.id || 'about')) this.worlds[id].show(null, 0, 0, dt);
     follow(this.day, this.focus ? 1 : 0, this.calm ? 0.05 : 0.45, dt);
   }
   smoke(dt) {
@@ -467,13 +488,14 @@ class App {
       best = 1e9;
     for (const b of BODIES) {
       const p = placeOf(b, t, map),
-        k = sizeOf(b, map),
-        R = b.R * k,
         d = len(sub(p, cam.eye)),
+        k = sizeOf(b, map, d) * (b.around === 'about' ? this.beside(b, p, dt) : 1),
+        R = b.R * k,
         px = (R * (this.H / 2)) / (Math.tan(cam.fov / 2) * d);
       const s = project(r.vp, p),
         on =
           s.w > 0 &&
+          k > 0.02 &&
           Math.abs(s.x - 0.5) < 0.5 + (px * 1.6) / this.W &&
           Math.abs(s.y - 0.5) < 0.5 + (px * 1.6) / this.H;
       const e = { b, p, k, R, d, px, on, x: s.x * this.W, y: s.y * this.H, w: s.w };
@@ -497,10 +519,7 @@ class App {
       const w = this.worlds[e.b.id];
       if (!w || !e.on) continue;
       w.pos = e.p;
-      w.scale =
-        e.k *
-        (this.calm ? 1 : 1 - 0.35 * Math.pow(1 - clamp((t - w.born) / 0.7), 3)) *
-        (this.hot === e.b && this.view !== 'at' ? 1.05 : 1);
+      w.scale = e.k * (this.hot === e.b && this.view !== 'at' ? 1.05 : 1);
       w.turn(t);
     }
     if (main) {
@@ -515,6 +534,8 @@ class App {
     r.begin(t, wells, this.stars, fast && this.streaks, mulS(ship.vel, 0.16 * this.fast.x));
     for (const e of seen) {
       if (!e.on) continue;
+      // Our pixels across half of it: with few of them, only its largest shapes.
+      const few = (e.px * (devicePixelRatio || 1)) / this.cell;
       if (e.b.kind === 'sun') {
         const m = compose(
           e.p,
@@ -529,8 +550,21 @@ class App {
         continue;
       }
       const w = this.worlds[e.b.id];
-      if (!w) continue;
-      w.draw(r, t, sunFor(e), { lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2, detail: e.px > 13 });
+      if (e.b.kind === 'station' && (!w || few < 9)) {
+        const c = Math.cos(t * 0.2 + e.b.seed) * 0.5,
+          m = compose(
+            e.p,
+            [
+              [Math.cos(c), 0, -Math.sin(c)],
+              [0, 1, 0],
+              [Math.sin(c), 0, Math.cos(c)],
+            ],
+            e.R,
+          );
+        r.model({ mesh: this.relay, m, sun: sunFor(e), air: 0, lift: 0.6 });
+      } else if (w)
+        w.draw(r, t, sunFor(e), { lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2, far: few < 17 });
+      else r.ball(this.plain(e, sunFor(e)));
     }
     r.shadowOn = !!main && ship.ring && ship.ring.id === main.b.id;
     if (map < 0.98)
@@ -547,17 +581,36 @@ class App {
     r.points(this.trail);
     for (const e of seen) {
       if (!e.on) continue;
-      if (e.b.kind === 'sun') r.halo(e.p, e.R, 1.25, 0.95, null, true);
-      else if (this.worlds[e.b.id] && e.b.kind !== 'station')
-        r.halo(
-          e.p,
-          this.worlds[e.b.id].R * this.worlds[e.b.id].scale,
-          0.26,
-          this.worlds[e.b.id].recipe.air ?? 0.8,
-          sunFor(e),
-        );
+      if (e.b.kind === 'sun') r.halo(e.p, e.R, 0.8, 0.8, null, true);
+      else if (e.b.kind !== 'station')
+        r.halo(e.p, e.R, 0.26, this.worlds[e.b.id]?.recipe.air ?? 0.8, sunFor(e));
     }
     r.end();
+  }
+  /** A world that is still being painted: a ball in its main colour. */
+  plain(e, sun) {
+    const m = compose(
+      e.p,
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      e.k,
+    );
+    return { m, mid: e.p, R: e.b.R, sun, tex: this.r.tint(M[e.b.tint]), lod: e.px > 60 ? 1 : 2 };
+  }
+  /**
+   * On the first screen, what circles home draws in to nothing before it would pass behind the
+   * words, and out again on the other side. Everywhere else it is there: 1.
+   */
+  beside(b, p, dt) {
+    const s = project(this.r.vp, p),
+      k = this.room(),
+      gone = this.view === 'home' && this.wide && s.x * this.W < k.x - k.r * 1.3;
+    this.shy ||= {};
+    const was = this.shy[b.id] ?? 1;
+    return (this.shy[b.id] = clamp(was + ((gone ? -1 : 1) * dt) / 0.45));
   }
   /** Light for something at p: from `sun`, and a share k of it from over our left shoulder. */
   lamp(p, sun, k, far = 200) {
@@ -600,13 +653,31 @@ class App {
         N = Math.round(clamp(r * (map > 0.5 ? 0.9 : 1.3), 24, 150)),
         row = M['space_' + b.space],
         tone = lerp(3.6, 5, map);
-      const a0 = Math.atan2(e.p[0] - c.p[0], e.p[2] - c.p[2]);
+      const a0 = Math.atan2(e.p[0] - c.p[0], e.p[2] - c.p[2]),
+        eye = this.cam.eye,
+        to = norm(sub(c.p, eye)),
+        wide = (c.R / c.d) * 1.04;
       for (let i = 1; i < N && n < 2590; i++) {
-        const a = a0 + (i / N) * 2 * Math.PI;
-        d.set(
-          [c.p[0] + Math.sin(a) * r, b.y || 0, c.p[2] + Math.cos(a) * r, 1, row, tone, 0.27, 0],
-          n++ * 8,
-        );
+        const a = a0 + (i / N) * 2 * Math.PI,
+          x = c.p[0] + Math.sin(a) * r,
+          y = b.y || 0,
+          z = c.p[2] + Math.cos(a) * r;
+        // None in front of what it goes round: there it would only be noise.
+        const vx = x - eye[0],
+          vy = y - eye[1],
+          vz = z - eye[2],
+          along = vx * to[0] + vy * to[1] + vz * to[2];
+        if (along < c.d && vx * vx + vy * vy + vz * vz - along * along < (wide * along) ** 2)
+          continue;
+        const o = n++ * 8;
+        d[o] = x;
+        d[o + 1] = y;
+        d[o + 2] = z;
+        d[o + 3] = 1;
+        d[o + 4] = row;
+        d[o + 5] = tone;
+        d[o + 6] = 0.27;
+        d[o + 7] = 0;
       }
     }
     this.r.points(this.r.fill(this.orbits, n));
@@ -637,6 +708,7 @@ class App {
       best = 1e9;
     for (const e of this.seen || []) {
       if (!e.on || e.w < 0) continue;
+      if (this.view === 'fly' && e.px < 16 && !this.ui.named(e.b)) continue; // a speck in the way
       const d = Math.hypot(e.x - x, e.y - y);
       if (d < Math.max(e.px * (e.b.kind === 'station' ? 1.2 : 1), 16) && e.d < best) {
         best = e.d;
@@ -653,17 +725,20 @@ class App {
     const c = this.canvas,
       at = new Map();
     let moved = 0,
-      gap = 0;
-    c.addEventListener('pointerdown', (e) => {
+      gap = 0,
+      pressed = null;
+    on(c, 'pointerdown', (e) => {
+      if (e.button) return;
       c.setPointerCapture(e.pointerId);
       at.set(e.pointerId, [e.clientX, e.clientY]);
       moved = 0;
       gap = 0;
-      if (this.view === 'fly' && !this.pick(e.clientX, e.clientY))
+      pressed = this.pick(e.clientX, e.clientY);
+      if (this.view === 'fly' && !pressed)
         this.hold = { x: e.clientX, y: e.clientY, two: at.size > 1 };
       if (document.activeElement !== document.body) document.activeElement?.blur();
     });
-    c.addEventListener('pointermove', (e) => {
+    on(c, 'pointermove', (e) => {
       if (!at.has(e.pointerId)) {
         if (e.pointerType === 'mouse') {
           const b = this.pick(e.clientX, e.clientY);
@@ -702,17 +777,23 @@ class App {
       if (!at.delete(e.pointerId)) return;
       if (moved < 8 && e.type === 'pointerup') {
         const b = this.pick(e.clientX, e.clientY);
-        if (b && b.id !== this.id) this.open(b);
+        if (b && b === pressed && b.id !== this.id) this.open(b);
+        else if (this.far) this.arrive();
         else if (this.focus) this.see(null);
       }
       if (!at.size) this.hold = null;
+      else if (this.hold) {
+        const [x, y] = at.values().next().value; // the finger that is still there
+        this.hold = { x, y, two: at.size > 1 };
+      }
     };
-    c.addEventListener('pointerup', up);
-    c.addEventListener('pointercancel', up);
-    c.addEventListener('pointerleave', () => {
+    on(c, 'pointerup', up);
+    on(c, 'pointercancel', up);
+    on(c, 'pointerleave', () => {
       this.hot = null;
     });
-    c.addEventListener(
+    on(
+      c,
       'wheel',
       (e) => {
         e.preventDefault();
@@ -720,52 +801,46 @@ class App {
       },
       { passive: false },
     );
-    addEventListener('keydown', (e) => {
+    const FLY = [
+      'KeyW',
+      'KeyA',
+      'KeyD',
+      'KeyS',
+      'ArrowUp',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowDown',
+      'Space',
+      'ShiftLeft',
+      'ShiftRight',
+    ];
+    on(window, 'keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const typing = e.target.closest && e.target.closest('#panel, #list'),
-        key = e.code;
+      const { code: key, target } = e,
+        inText = target.closest && target.closest('#panel, #list'),
+        flying = this.view === 'fly';
+      if (e.repeat && !(flying && FLY.includes(key))) return; // a key held through a change of page
       if (key === 'Escape') {
         if (this.focus) this.see(null);
-        else if (this.view === 'fly') this.go('home');
-        else if (this.view !== 'home')
-          this.go(
-            this.view === 'map' && !this.ship.ring ? 'fly' : this.view === 'map' ? 'home' : 'fly',
-          );
+        else if (flying) this.go('home');
+        else if (this.view === 'map') this.go(this.ship.ring ? 'home' : 'fly');
+        else if (this.view === 'at') this.go('fly');
         return;
       }
-      if (e.target.closest && e.target.closest('input, textarea')) return;
       if (key === 'KeyM') return this.go(this.view === 'map' ? 'fly' : 'map');
-      if (
-        this.view === 'fly' &&
-        (key === 'KeyE' || key === 'Enter') &&
-        this.ui.near &&
-        e.target === document.body
-      )
+      if (flying && (key === 'KeyE' || key === 'Enter') && this.ui.near && target === document.body)
         return this.open(this.ui.near);
-      const fly = [
-        'KeyW',
-        'KeyA',
-        'KeyD',
-        'KeyS',
-        'ArrowUp',
-        'ArrowLeft',
-        'ArrowRight',
-        'ArrowDown',
-        'Space',
-        'ShiftLeft',
-        'ShiftRight',
-      ];
-      if (!fly.includes(key)) return;
-      if (this.view === 'fly') {
-        if (key !== 'Space' || e.target === document.body) e.preventDefault();
+      if (!FLY.includes(key)) return;
+      if (flying) {
+        if (key !== 'Space' || target === document.body) e.preventDefault();
         this.keys.add(key);
-      } else if (!typing && ['KeyW', 'KeyA', 'KeyD'].includes(key) && this.view !== 'map') {
+      } else if (!inText && ['KeyW', 'KeyA', 'KeyD'].includes(key) && this.view !== 'map') {
         this.keys.add(key);
         this.go('fly');
       }
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => {
+    on(window, 'keyup', (e) => this.keys.delete(e.code));
+    on(window, 'blur', () => {
       this.keys.clear();
       this.hold = null;
     });
@@ -811,6 +886,7 @@ async function start() {
     app.r.check();
   } catch (e) {
     console.warn(e);
+    live.abort();
     plain();
     return;
   }
@@ -823,7 +899,7 @@ async function start() {
     requestAnimationFrame(loop);
     const ms = now - last;
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || !innerWidth || !innerHeight) return;
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
     if (app.queue.length || app.job) app.build(app.ship.trip ? 3 : 6);

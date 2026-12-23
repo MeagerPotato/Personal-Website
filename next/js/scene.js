@@ -17,13 +17,22 @@ export class Scene {
     this.mesh = new Mesh();
     this.movers = [];
     this.spots = []; // named landmarks: { id, title, text, lat, lon, up, h }
+    this.todo = []; // the drawing itself waits, so that it can be done a little at a time
+    this.fronts = []; // where things stand and which way they face
+  }
+  *work() {
+    for (const f of this.todo) {
+      f();
+      yield 0;
+    }
   }
   ground(n) {
     return groundAt(this.world, n);
   }
   /** Draw `fn(mesh)` standing at lat, lon; heading 0 faces its +z south, 90 west. */
   put(lat, lon, heading, scale, fn, sink = 0) {
-    this.putAt(latLon(lat, lon), heading, scale, fn, sink);
+    this.fronts.push([latLon(lat, lon), heading]);
+    this.todo.push(() => this.putAt(latLon(lat, lon), heading, scale, fn, sink));
     return this;
   }
   putAt(n, heading, scale, fn, sink = 0) {
@@ -49,6 +58,10 @@ export class Scene {
     },
     fn,
   ) {
+    this.todo.push(() => this.sow({ count, seed, lat, lon, reach, where, size, sink }, fn));
+    return this;
+  }
+  sow({ count, seed, lat, lon, reach, where, size, sink }, fn) {
     const r = rng(seed),
       mid = latLon(lat, lon),
       cr = Math.cos(reach * RAD);
@@ -64,17 +77,27 @@ export class Scene {
         h = r() * 360;
       if (where(g, n, roll)) this.putAt(n, h, k, (m) => fn(m, roll, g), sink);
     }
-    return this;
   }
-  /** A landmark people can point at. */
-  spot(id, lat, lon, h, title, text) {
-    this.spots.push({ id, lat, lon, up: latLon(lat, lon), h: h * this.k, title, text });
+  /**
+   * A landmark people can point at. `face`: the heading it is looked at from; without one, the front
+   * of whatever stands there.
+   */
+  spot(id, lat, lon, h, title, text, face) {
+    const up = latLon(lat, lon);
+    if (face === undefined) {
+      const [d, a] = this.fronts.reduce(
+        (p, [n, a]) => (dot(n, up) > p[0] ? [dot(n, up), a] : p),
+        [0.99, 0],
+      );
+      face = d > 0.99 ? a : 0;
+    }
+    this.spots.push({ id, lat, lon, up, h: h * this.k, title, text, face });
     return this;
   }
   /** Something that moves: draw it round its own origin, `pose(t)` gives a matrix on the ball. */
   mover(fn, pose, o = {}) {
     const mesh = new Mesh();
-    fn(mesh);
+    this.todo.push(() => fn(mesh));
     this.movers.push({ mesh, pose, ...o });
     return this;
   }
@@ -120,6 +143,7 @@ export class Scene {
   }
   /** Standing still, but free to turn or bob: `f(t)` gives { turn, lift, scale }. */
   stand(lat, lon, heading, f = () => ({}), scale = 1) {
+    this.fronts.push([latLon(lat, lon), heading]);
     const n = latLon(lat, lon),
       r = this.R * (1 + this.ground(n).h);
     return (t) => {

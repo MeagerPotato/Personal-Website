@@ -109,7 +109,7 @@ export const PAGES = {
     summary:
       "RunItBack, built in twelve hours at the Corgi Hackathon at Y Combinator's Startup School, placed 5th of more than 1,000. The write-up is coming.",
     system: 'hackathons',
-    status: 'Planned',
+    status: 'Completed',
     links: [],
     parts: [
       {
@@ -439,7 +439,7 @@ export const PAGES = {
       {
         id: 'software',
         title: 'Software',
-        html: '<p>Most of my software orbits <a href="#software">Software</a>, one of the two suns of <a href="#home">Projects</a>: <a href="#fishai">FishAI</a>, bots for <a href="#canadian-fish-demo">Canadian Fish</a> (a six-player card game) and the lab that measures them, and <a href="#days2meet">Days2Meet</a>, a scheduling poll for the plans where hours are meaningless. At the <a href="#corgi">Corgi Hackathon</a> during Y Combinator\'s Startup School in 2026 I built RunItBack in twelve hours, a tool that turns a single photo into an interactive 3D environment for dementia reminiscence therapy, and placed 5th of more than 1,000 competitors.</p>',
+        html: '<p>Most of my software orbits <a href="#software">Software</a>, one of the two suns of <a href="#projects">Projects</a>: <a href="#fishai">FishAI</a>, bots for <a href="#canadian-fish-demo">Canadian Fish</a> (a six-player card game) and the lab that measures them, and <a href="#days2meet">Days2Meet</a>, a scheduling poll for the plans where hours are meaningless. At the <a href="#corgi">Corgi Hackathon</a> during Y Combinator\'s Startup School in 2026 I built RunItBack in twelve hours, a tool that turns a single photo into an interactive 3D environment for dementia reminiscence therapy, and placed 5th of more than 1,000 competitors.</p>',
       },
       {
         id: 'work',

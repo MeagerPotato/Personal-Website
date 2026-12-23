@@ -5,6 +5,7 @@ import {
   ease,
   lerp,
   norm,
+  dot,
   sub,
   cross,
   len,
@@ -157,7 +158,7 @@ export class Ship {
     const from = this.pos.slice(),
       out = norm([from[0] - g.mid[0], 0, from[2] - g.mid[2]]);
     // Come in along the ring, on the side we arrive from.
-    const a0 = Math.atan2(out[0], out[2]) + 0.75;
+    const a0 = Math.atan2(dot(out, g.x), dot(out, g.z)) + 0.75;
     this.trip = {
       id,
       goal,

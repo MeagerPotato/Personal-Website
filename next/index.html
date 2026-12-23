@@ -34,6 +34,7 @@
         </p>
       </section>
       <div id="names"></div>
+      <nav id="edges" aria-label="Systems out of view"></nav>
       <div id="pins"></div>
       <div id="tip" role="status" hidden></div>
       <section id="list" aria-label="Projects" inert>
@@ -41,8 +42,11 @@
         <div id="systems"></div>
       </section>
       <section id="panel" inert>
-        <button type="button" id="close"><span>Take off</span></button>
-        <article id="page"></article>
+        <div id="strip">
+          <p id="where"></p>
+          <button type="button" id="close">Take off</button>
+        </div>
+        <div id="text"><article id="page"></article></div>
       </section>
       <button type="button" id="prompt" inert><kbd>E</kbd><span></span></button>
       <p id="hint">

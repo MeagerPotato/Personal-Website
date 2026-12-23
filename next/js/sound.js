@@ -17,6 +17,12 @@ export class Sound {
     if (this.on) this.tick();
     return this.on;
   }
+  /** Nobody is looking: silence, until they are back. */
+  sleep(hidden) {
+    if (!this.on) return;
+    if (hidden) this.ctx.suspend();
+    else this.ctx.resume();
+  }
   make() {
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)()),
       out = (this.out = c.createGain());
