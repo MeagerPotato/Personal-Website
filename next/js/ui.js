@@ -209,7 +209,7 @@ export class UI {
       const w = el ? el.offsetWidth : 0,
         t = el ? el.offsetHeight : 0;
       this.room = !el
-        ? { left: 0, right: 0, bottom: view === 'fly' ? 0 : 0 }
+        ? { left: 0, right: 0, bottom: 0 }
         : wide
           ? view === 'map'
             ? { left: w + 24, right: 0, bottom: 0 }
@@ -299,7 +299,7 @@ export class UI {
       boxes = [],
       x1 = W - room.right,
       x0 = room.left,
-      y1 = H - room.bottom;
+      y1 = H - (view === 'fly' ? 84 : room.bottom); // clear of the hint and the Map key
     const flying = view === 'fly' && !app.ship.trip,
       map = view === 'map' && app.map.x > 0.85;
     for (const l of this.order) {
@@ -329,7 +329,7 @@ export class UI {
           hot = app.hot === l.b;
         // Below its world if there is room, else above, right or left of it. On the map, never over another world.
         const tries = [
-          [e.x, Math.min(e.y + r, map ? 1e4 : H - 90)],
+          [e.x, Math.min(e.y + r, map ? 1e4 : y1 - 34)],
           [e.x, e.y - r - l.h],
           [e.x + r + l.w / 2, e.y - l.h / 2],
           [e.x - r - l.w / 2, e.y - l.h / 2],

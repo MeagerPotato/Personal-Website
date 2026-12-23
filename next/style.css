@@ -235,7 +235,7 @@ ol {
   left: clamp(24px, 7vw, 120px);
   top: 50%;
   translate: 0 -50%;
-  width: min(470px, 40vw);
+  width: clamp(280px, 69vw - 43vh - 100px, min(470px, 40vw)); /* clear of the planet */
   transition:
     opacity 0.35s,
     translate 0.6s var(--out),
