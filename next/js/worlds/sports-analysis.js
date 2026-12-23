@@ -1,139 +1,127 @@
-// Sports Analysis, not started yet: a world on the drawing board. Contour lines mark where the hills
-// will go and courts are chalked out all over it, but only one piece is ground so far, with a stadium
-// going up on it. One ball is already in play, and its path goes right round.
+// Sports Analysis, not started yet: a world on the drawing board. A track, a diamond and two courts
+// are drawn out on it, but only one piece is ground so far, with a stadium going up on it.
 import { fbm } from '../noise.js';
 import { latLon, smooth, clamp, dot, cross, norm, mulS, compose, standing, spin, RAD } from '../math.js';
 import { near } from '../scene.js';
-import { tree, pine, person, flag } from '../models.js';
-import { built, grid, mast, arm } from './planned.js';
+import { oak, fir, folk } from './days2meet.js';
 
-const at = { patch: latLon(14, 6), bowl: latLon(17, 2), pitch: latLon(1, 16), track: latLon(-20, 112), diamond: latLon(28, 152), court: latLon(-34, -118), tennis: latLon(24, -78), glass: latLon(-42, 40) };
+const at = { patch: latLon(7, 6), bowl: latLon(19, 0), pitch: latLon(-12, 17), track: latLon(-14, 108), diamond: latLon(30, 162), court: latLon(-26, -128), tennis: latLon(26, -76), glass: latLon(-44, 48), crane: latLon(2, -14) };
 /** Degrees east and north of a place, turned by `a`. */
 const local = (c, a) => { const [x, , z] = standing(c, a); return (n) => [Math.asin(dot(n, x)) / RAD, -Math.asin(dot(n, z)) / RAD]; };
 const box = (x, y, w, h) => Math.max(Math.abs(x) - w, Math.abs(y) - h);
-const on = {
-  track: local(at.track, 20), diamond: local(at.diamond, 45), court: local(at.court, -25), tennis: local(at.tennis, 12), pitch: local(at.pitch, -14),
-};
-// Every drawing: where it is, how wide, and how far a place is from its nearest line, in degrees.
-const oval = (x, y, w, r) => Math.hypot(Math.max(0, Math.abs(x) - w), y) - r;
+const on = { track: local(at.track, 20), diamond: local(at.diamond, 45), court: local(at.court, -20), tennis: local(at.tennis, 12), pitch: local(at.pitch, -14) };
+// Every drawing: where it is, how wide, how far a place is from its nearest line in degrees, and
+// whether the place is inside it.
 const drawings = [
-  [at.track, 17, (n) => { const [x, y] = on.track(n), d = oval(x, y, 6, 5); return Math.min(Math.abs(d), Math.abs(d - 1.6), Math.abs(d - 3.2), d > 0 && d < 3.2 && x > 0 && x < 0.6 ? 0 : 9); }],
-  [at.diamond, 19, (n) => { const [x, y] = on.diamond(n).map((v) => v + 5.5), r = Math.hypot(x, y); if (x < -0.4 || y < -0.4) return 9; return Math.min(r < 15 ? Math.min(Math.abs(x), Math.abs(y)) : 9, Math.abs(r - 15), Math.abs(box(x - 3, y - 3, 3, 3)), Math.abs(Math.hypot(x - 3, y - 3) - 0.9)); }],
-  [at.court, 14, (n) => { const [x, y] = on.court(n), a = Math.abs(x); return Math.min(Math.abs(box(x, y, 9, 5)), Math.abs(y) < 5 ? Math.abs(x) : 9, Math.abs(Math.hypot(x, y) - 1.7), a < 9 && a > 5.6 ? Math.abs(box(x - Math.sign(x) * 7.3, y, 1.7, 1.6)) : 9, a < 9 ? Math.abs(Math.hypot(a - 8.4, y) - 4.3) : 9); }],
-  [at.tennis, 13, (n) => { const [x, y] = on.tennis(n); return Math.min(Math.abs(box(x, y, 8, 4)), Math.abs(box(x, y, 8, 3)), Math.abs(box(x, y, 4.2, 3)), Math.abs(x) < 4.2 ? Math.abs(y) : 9, Math.abs(y) < 4.6 ? Math.abs(x) : 9); }],
+  [at.track, 27, (n) => { const [x, y] = on.track(n), d = Math.hypot(Math.max(0, Math.abs(x) - 9), y) - 11; return [Math.min(Math.abs(d), Math.abs(d + 4.6)), d < 0]; }],
+  [at.diamond, 30, (n) => { const [x, y] = on.diamond(n).map((v) => v + 10), r = Math.hypot(x, y), inside = x > 0 && y > 0 && r < 25; return [Math.min(inside || (x > -1 && y > -1 && r < 26) ? Math.min(Math.abs(x), Math.abs(y), Math.abs(r - 25)) : 9, inside ? Math.abs(box(x - 5.5, y - 5.5, 5.5, 5.5)) : 9), inside]; }],
+  [at.court, 23, (n) => { const [x, y] = on.court(n), d = box(x, y, 16, 9.5); return [Math.min(Math.abs(d), d < 0 ? Math.abs(x) : 9, Math.abs(Math.hypot(x, y) - 3.8), d < 0 ? Math.abs(box(x - Math.sign(x) * 13, y, 3.4, 3.6)) : 9), d < 0]; }],
+  [at.tennis, 21, (n) => { const [x, y] = on.tennis(n), d = box(x, y, 14.5, 8); return [Math.min(Math.abs(d), Math.abs(box(x, y, 7.5, 8)), Math.abs(x) < 7.5 && d < 0 ? Math.abs(y) : 9), d < 0]; }],
 ].map(([c, r, f]) => ({ c, cos: Math.cos(r * RAD), f }));
 
-/** The drawing board: the grid, dark even in full sun, with contour lines where there will be hills. */
-export function board(n, s, k, step, seed) {
-  if (!grid(n, s, k, step)) return false;
-  if (k > 0.16) { s.tone = -0.6; return true; }
-  const hill = Math.max(0, fbm(n, 1.8, 2, seed) * 15 + 0.6), ring = Math.floor(hill), f = hill - ring;
-  s.glow = 0;
-  s.h = -0.012 + ring * 0.006;
-  if (s.mat === 'blue') s.tone = -1.3 + ring * 0.25;
-  else if (ring && f < 0.13) { s.mat = 'blue'; s.tone = -1.7 + ring * 0.2; }
-  else s.tone = Math.min(-1.5, -2.3 + ring * 0.4) + s.tone * 0.3;
+/** How finished the ground is: 0 on the drawing, over 0.2 on real ground. Its edge is one smooth line. */
+export const done = (n, c, deg) => (dot(n, c) < 0 ? 0 : Math.max(0, 1 - (Math.acos(Math.min(1, dot(n, c))) / RAD + fbm(n, 2, 2, 31) * 22) / deg));
+/** The drawing board: dark and quiet, with a few wide lines of latitude and longitude. False on real ground. */
+export function board(n, s, k, step = 20) {
+  if (k > 0.2) return false;
+  const lat = Math.asin(n[1]) / RAD, lon = Math.atan2(n[0], n[2]) / RAD, c = Math.cos(lat * RAD), every = c < 0.5 ? step * 3 : step;
+  const off = (v, q) => Math.abs(((v % q) + q * 1.5) % q - q / 2);
+  s.h = -0.012;
+  if (k > 0.158) { s.mat = 'cyan'; s.glow = 1; return true; } // the edge being drawn right now
+  const line = Math.abs(lat) < 85 && (off(lon, every) * c < 1 || off(lat, step) < 1);
+  s.mat = line ? 'blue' : 'ink';
+  s.tone = line ? -1.7 : -2.1;
   return true;
 }
 
+// ---- a crane with few and heavy parts: also used by kalshi ----
+export const mast = (m, h = 1.4) => { m.mat('stone', -0.4).box(0.62, 0.14, 0.62).push().at(0, 0.14, 0).mat('gold').box(0.22, h - 0.14, 0.22).pop(); };
+export const arm = (m, reach = 1.5) => {
+  m.mat('gold', 0.3).box(0.36, 0.26, 0.36).push().at(0, 0.26, 0).cone(0.18, 0.36, 4).pop();
+  m.beam([-0.7, 0.13, 0], [reach, 0.13, 0], 0.16).push().at(-0.7, -0.1, 0).mat('stone').box(0.32, 0.36, 0.32).pop();
+  m.mat('ink').beam([reach * 0.8, 0.1, 0], [reach * 0.8, -0.5, 0], 0.07).push().at(reach * 0.8, -0.72, 0).mat('red', 0.2).box(0.34, 0.22, 0.24).pop();
+};
+
 export default {
-  id: 'sports-analysis', R: 8, tilt: 19, day: 66, precess: 88, cloud: 0, air: 0.6, sway: 0.05,
+  id: 'sports-analysis', R: 8, tilt: 19, day: 66, precess: 88, cloud: 0, air: 0.6, sway: 0.05, lamp: 'cyan',
   surface(n, s) {
     s.kind = '';
-    const reach = near(n, at.patch, 50), k = reach > 0 ? built(n, at.patch, 50) : 0;
-    if (board(n, s, k, 12, 44)) {
-      if (k > 0.16) return;
+    const k = done(n, at.patch, 54);
+    if (board(n, s, k)) {
+      if (k > 0.158) return;
       for (const d of drawings) if (dot(n, d.c) > d.cos) {
-        const e = d.f(n);
-        if (e < 0.4) { s.mat = 'cyan'; s.tone = 0; }
-        else if (s.mat === 'blue') s.tone -= 0.9;
-        s.h = -0.012;
+        const [e, inside] = d.f(n);
+        if (e < 0.85) { s.mat = 'cyan'; s.tone = 0.6; s.glow = 0.5; } else if (inside) { s.mat = 'blue'; s.tone = -0.9; }
         return;
       }
       return;
     }
-    const wild = fbm(n, 6, 3, 9), v = k - 0.2, bowl = near(n, at.bowl, 15), pitch = near(n, at.pitch, 11);
-    let h = 0.004 + smooth(0, 0.2, v) * 0.012 + Math.max(0, fbm(n, 3, 3, 6)) * 0.07 * smooth(0.05, 0.3, v);
-    const flat = Math.max(smooth(0.1, 0.5, bowl), smooth(0.1, 0.5, pitch));
-    s.h = h + (0.016 - h) * flat;
-    if (v < 0.05 + wild * 0.05) { s.mat = v < 0.02 ? 'bark' : 'dune'; s.tone = wild * 2 - 0.4; s.kind = 'earth'; return; }
-    const [x, y] = on.pitch(n), b = box(x, y, 5.2, 3.4);
-    if (pitch > 0 && b < 0.9) {
-      const line = Math.min(Math.abs(b), b < 0 ? Math.abs(x) : 9, Math.abs(Math.hypot(x, y) - 1.2), b < 0 ? Math.abs(box(x - Math.sign(x) * 4.4, y, 0.9, 1.4)) : 9);
-      s.mat = line < 0.22 ? 'white' : 'grass';
-      s.tone = line < 0.22 ? 0 : Math.floor(x / 1.15) % 2 ? 0.5 : -0.2;
+    const v = k - 0.2, bowl = near(n, at.bowl, 24), pitch = near(n, at.pitch, 17), hill = smooth(0.02, 0.34, fbm(n, 2.4, 2, 6));
+    const flat = Math.max(smooth(0.1, 0.5, bowl), smooth(0.1, 0.4, pitch), smooth(0.1, 0.4, near(n, at.crane, 17)));
+    s.h = 0.004 + smooth(0, 0.2, v) * 0.012 + hill * 0.05 * smooth(0.05, 0.3, v);
+    s.h += (0.016 - s.h) * flat;
+    if (v < 0.05) { s.mat = 'dune'; s.tone = -0.3; s.kind = 'earth'; return; }
+    const [x, y] = on.pitch(n), b = box(x, y, 9, 6);
+    if (pitch > 0 && b < 0.8) {
+      const line = Math.min(Math.abs(b), b < 0 ? Math.abs(x) : 9, Math.abs(Math.hypot(x, y) - 2.6));
+      s.mat = line < 0.7 ? 'white' : 'green';
+      s.tone = line < 0.7 ? -0.4 : Math.floor(x / 3 + 60) % 2 ? 0.5 : -0.3;
       return;
     }
-    if (bowl > 0.55) { s.mat = bowl < 0.62 ? 'stone' : 'dune'; s.tone = -0.8 + wild; return; }
-    s.mat = h > 0.034 ? 'moss' : wild > 0.05 ? 'forest' : wild > -0.12 ? 'grass' : 'meadow';
-    s.tone = wild * 2;
+    if (bowl > 0.42) { s.mat = 'sand'; s.tone = 0.2; s.kind = 'site'; return; }
+    s.mat = hill * (1 - flat) > 0.36 ? 'forest' : 'grass';
+    s.tone = s.mat === 'forest' ? 0.4 : 0;
     s.kind = s.mat === 'forest' ? 'wood' : 'green';
   },
   build(S) {
     // ---- The stadium, half built, and its crane ----
-    const bank = (m, a, b, high) => {
-      // A slice of stand: steps of seats inside, a wall on columns outside.
-      const r = [1.25, 1.52, 1.79, 2.06], y = [0.14, 0.34, 0.54, 0.74].map((v) => v * high);
-      const prof = [[2.2, y[3]], [r[3], y[3]], [r[3], y[2]], [r[2], y[2]], [r[2], y[1]], [r[1], y[1]], [r[1], y[0]], [r[0], y[0]], [r[0], 0]];
-      m.mat('stone', -0.2).lathe(prof, 1, false, a, b - a).mat('white', -0.6).lathe([[2.2, 0], [2.32, y[3] * 0.6], [2.2, y[3]]], 1, false, a, b - a);
-    };
-    S.put(17, 2, 25, 1.1, (m) => {
-      m.scale(1.28, 1, 1).mat('grass', 0.3).cyl(1.2, 0.02, 24);
-      for (let i = -2; i < 3; i += 2) m.push().at(i * 0.3, 0.021, 0).mat('grass', -0.5).box(0.28, 0.004, 1.5).pop();
-      m.push().at(0, 0.026, 0).mat('white').box(0.03, 0.003, 1.5).pop();
-      for (let i = 0; i < 24; i++) if (i < 14) bank(m, i * 15, i * 15 + 15, i > 11 ? 0.6 : 1);
-        else if (i < 21) {
-          // Not poured yet: columns and rakers.
-          m.push().turn('y', i * 15 + 7).mat('gold', -0.6).beam([0, 0, 2.2], [0, 0.74, 2.2], 0.05).beam([0, 0.05, 1.25], [0, 0.74, 2.2], 0.05).beam([-0.28, 0.4, 2.2], [0.28, 0.4, 2.2], 0.04).pop();
-        }
-      for (let i = 0; i < 60; i++) { const k = (i * 0.618) % 1, step = Math.floor(k * 3); m.push().turn('y', ((i * 137.5) % 170) + 4).at(0, [0.14, 0.34, 0.54][step], 1.4 + step * 0.27).mat(['green', 'cyan', 'green', 'white'][i % 4], -0.4).box(0.09, 0.07, 0.07).pop(); }
-      for (const a of [30, 95, 160]) m.push().turn('y', a).at(0, 0, 2.4).mat('steel').box(0.07, 1.35, 0.07).at(0, 1.3, -0.05).turn('x', 25).mat('white', 0.2, 0.85).box(0.42, 0.2, 0.05).pop();
-    }, 0.02);
-    S.put(9.4, -8, 0, 1.15, (m) => mast(m, 2.1));
-    S.mover((m) => arm(m, 1.7), S.part(S.stand(9.4, -8, 0, undefined, 1.15), (t) => ({ at: [0, 2.1, 0], turn: { y: -60 + Math.sin(t * 0.11) * 65 } })));
-    for (const [la, lo, h, c] of [[7.6, -3, 20, 'steel'], [6.8, -5.4, 70, 'wood'], [11.2, -12.6, 10, 'stone']]) S.put(la, lo, h, 1, (m) => { for (let i = 0; i < 3; i++) m.mat(c, i * 0.3 - 0.3).box(0.6 - i * 0.12, 0.09, 0.3).at(0, 0.09, 0); });
-    for (let i = 0; i < 7; i++) S.put(6 + (i % 3) * 1.5, -9 + i * 2.1, i * 77, 1.2, (m) => { person(m, 'orange', (i * 0.37) % 1); m.at(0, 0.3, 0).mat('gold', 0.4).box(0.08, 0.03, 0.08); });
-    S.spot('sports-analysis', 17, 2, 1.9, 'Sports Analysis', 'Research I want to do. Nothing has started yet, so the stadium is only half here.');
+    S.put(19, 0, 25, 1, (m) => {
+      m.scale(1.22, 1, 1).mat('green', 0.5).cyl(1.42, 0.2, 24);
+      m.push().at(0, 0.2, 0).mat('white').box(0.1, 0.01, 2.2).pop();
+      for (let i = 0; i < 16; i++) {
+        const a = i * 22.5, high = [1, 1, 1, 1, 1, 1, 1, 1, 0.7, 0.4][i];
+        // A slice of stand: two wide steps of seats inside, a white wall outside.
+        if (high) m.mat(i % 2 ? 'cyan' : 'blue', 0.3).lathe([[2.2, 1.05 * high], [1.8, 0.74 * high], [1.36, 0.26]], 1, false, a, 22.5).mat('white', 0.2).lathe([[2.3, 0], [2.44, 1.05 * high], [2.2, 1.05 * high]], 1, false, a, 22.5);
+        else if (i % 2) m.push().turn('y', a + 11).mat('gold').beam([0, 0, 2.3], [0, 0.95, 2.3], 0.16).beam([0, 0.1, 1.4], [0, 0.95, 2.3], 0.13).pop(); // not poured yet
+      }
+      for (const a of [20, 90, 160]) m.push().turn('y', a).at(0, 0, 2.56).mat('steel').box(0.16, 1.6, 0.16).at(0, 1.45, -0.1).turn('x', 25).mat('white', 0.3, 0.9).box(0.76, 0.4, 0.1).pop();
+    }, 0.12);
+    S.put(4, -14, 0, 1.15, (m) => mast(m, 1.5));
+    S.mover((m) => arm(m, 1.9), S.part(S.stand(4, -14, 0, undefined, 1.15), (t) => ({ at: [0, 1.5, 0], turn: { y: -60 + Math.sin(t * 0.11) * 65 } })));
+    for (const [la, lo, h, c] of [[-2.5, -6, 20, 'steel'], [-3.5, -17, 70, 'wood']]) S.put(la, lo, h, 1, (m) => m.mat(c, 0.2).box(0.9, 0.18, 0.5).at(0, 0.18, 0).mat(c, 0.6).box(0.66, 0.18, 0.42));
+    for (const [i, la, lo] of [[0, 1, -8], [1, -1.5, -11.5], [2, 1.5, -19.5]]) S.put(la, lo, i * 77, 1.1, (m) => { folk(m, 'orange', (i * 0.37) % 1); m.at(0, 0.45, 0).mat('gold', 0.6).box(0.22, 0.08, 0.22); });
+    S.spot('sports-analysis', 19, 0, 1.9, 'Sports Analysis', 'Research I want to do. Nothing has started yet, so the stadium is only half here.');
 
-    // ---- Out on the drawing: what is chalked, and a peg at every corner ----
-    const peg = (m, c = 'orange') => m.mat('white', 0, 0.95).box(0.03, 0.34, 0.03).push().at(0.07, 0.24, 0).mat(c, 0.2, 0.95).box(0.13, 0.08, 0.015).pop();
-    const at2 = (c, a, x, y) => { const [ex, , ez] = standing(c, a), q = norm([0, 1, 2].map((k) => c[k] + ex[k] * Math.tan(x * RAD) - ez[k] * Math.tan(y * RAD))); return q; };
-    for (const [c, a, pts] of [[at.track, 20, [[-11.6, 0], [11.6, 0], [0, 8.6], [0, -8.6]]], [at.diamond, 45, [[-5.5, -5.5], [0.5, -5.5], [0.5, 0.5], [-5.5, 0.5], [9.5, -5.5], [-5.5, 9.5]]], [at.court, -25, [[-9, -5], [9, -5], [9, 5], [-9, 5]]], [at.tennis, 12, [[-8, -4], [8, -4], [8, 4], [-8, 4]]]])
-      for (const [x, y] of pts) S.putAt(at2(c, a, x, y), 0, 1.1, (m) => peg(m));
-    const plan = (m, w, h, d) => { for (const y of [0, h]) for (const s of [-1, 1]) m.beam([-w, y, s * d], [w, y, s * d], 0.03).beam([s * w, y, -d], [s * w, y, d], 0.03); for (const x of [-w, w]) for (const z of [-d, d]) m.beam([x, 0, z], [x, h, z], 0.03); };
-    // Two hoops, a net and a grandstand, still only lines.
-    for (const s of [-1, 1]) S.putAt(at2(at.court, -25, s * 9, 0), -25 + s * -90, 1.1, (m) => { m.mat('cyan', 0, 0.95).beam([0, 0, 0], [0, 0.72, 0], 0.035).push().at(0, 0.62, 0).beam([-0.2, 0, 0], [0.2, 0, 0], 0.03).beam([-0.2, 0.28, 0], [0.2, 0.28, 0], 0.03).beam([-0.2, 0, 0], [-0.2, 0.28, 0], 0.03).beam([0.2, 0, 0], [0.2, 0.28, 0], 0.03).pop().push().at(0, 0.66, 0.14).mat('orange', 0, 0.95).ring(0.09, 0.02, 8, 3).pop(); });
-    S.putAt(at.tennis, 12 + 90, 1.1, (m) => { m.mat('cyan', 0, 0.95); for (const y of [0.06, 0.24]) m.beam([-1.05, y, 0], [1.05, y, 0], 0.025); for (let i = -4; i < 5; i++) m.beam([i * 0.26, 0, 0], [i * 0.26, 0.26, 0], 0.02); });
-    S.putAt(at2(at.track, 20, 0, 11.4), 20, 1.1, (m) => { m.mat('cyan', 0, 0.95); plan(m, 1.1, 0.5, 0.28); for (let i = 0; i < 3; i++) m.beam([-1.1, 0.16 * i, 0.28 - i * 0.18], [1.1, 0.16 * i, 0.28 - i * 0.18], 0.025); });
-    S.spot('track', -20, 112, 0.7, 'A track, on paper', 'Every line here is a plan. This page fills in when the work starts.');
-    S.spot('diamond', 28, 152, 0.7, 'A diamond, on paper', 'I would like to start from a question here, not from a product.');
-    S.spot('court', -34, -118, 1, 'A court, on paper', 'The hoops are up, in outline. The data comes later.');
+    // ---- On the drawing: two hoops, a net and a grandstand, still only in outline ----
+    const at2 = (c, a, x, y) => { const [ex, , ez] = standing(c, a); return norm([0, 1, 2].map((k) => c[k] + ex[k] * Math.tan(x * RAD) - ez[k] * Math.tan(y * RAD))); };
+    for (const s of [-1, 1]) S.putAt(at2(at.court, -20, s * 17, 0), -20 + s * -90, 1.1, (m) => { m.mat('cyan', 0.3, 0.9).box(0.12, 0.9, 0.12).push().at(0, 0.72, 0.06).mat('white', 0, 0.9).box(0.84, 0.56, 0.08).at(0, 0.08, 0.3).mat('orange', 0.2, 0.95).ring(0.22, 0.06, 10, 4).pop(); });
+    S.putAt(at.tennis, 12 + 90, 1.1, (m) => { m.mat('cyan', 0.3, 0.9).beam([-1.5, 0.4, 0], [1.5, 0.4, 0], 0.1); for (const x of [-1.5, -0.75, 0, 0.75, 1.5]) m.beam([x, 0, 0], [x, 0.4, 0], 0.08); });
+    S.putAt(at2(at.track, 20, 0, 15.5), 20, 1.1, (m) => { m.mat('cyan', 0.3, 0.9); for (let i = 0; i < 3; i++) m.beam([-1.3, 0.08 + 0.26 * i, 0.4 - i * 0.36], [1.3, 0.08 + 0.26 * i, 0.4 - i * 0.36], 0.1); for (const x of [-1.3, 1.3]) m.beam([x, 0.08, 0.4], [x, 0.6, -0.32], 0.1).beam([x, 0, -0.32], [x, 0.6, -0.32], 0.1); });
+    S.spot('track', -14, 108, 0.7, 'A track, on paper', 'Every line here is a plan. This page fills in when the work starts.');
+    S.spot('diamond', 30, 162, 0.7, 'A diamond, on paper', 'I would like to start from a question here, not from a product.');
+    S.spot('court', -26, -128, 1, 'A court, on paper', 'The hoops are up, in outline. The data comes later.');
 
     // ---- A telescope for the moon next door ----
-    S.put(-42, 40, 20, 1.15, (m) => {
-      for (let i = 0; i < 3; i++) m.push().turn('y', i * 120).mat('wood').beam([0, 0.5, 0], [0, 0, 0.26], 0.04).pop();
-      m.push().at(0, 0.54, 0).turn('x', 48).mat('white', 0.2).cyl(0.07, 0.55, 7, 0.1).at(0, -0.2, 0).mat('gold').cyl(0.05, 0.22, 6).pop();
-      m.push().at(0.32, 0, 0.2), person(m, 'green', 0.7), m.pop();
-      m.push().at(-0.5, 0, 0.1), peg(m, 'gold'), m.pop();
+    S.put(-44, 48, 20, 1.2, (m) => {
+      m.mat('sand').cyl(0.95, 0.1, 10).at(0, 0.1, 0);
+      for (let i = 0; i < 3; i++) m.push().turn('y', i * 120).mat('wood', 0.5).beam([0, 0.62, 0], [0, 0, 0.4], 0.12).pop();
+      m.push().at(0, 0.68, 0).turn('x', 48).at(0, -0.36, 0).mat('gold').cyl(0.12, 0.3, 7).at(0, 0.3, 0).mat('white', 0.4).cyl(0.17, 0.85, 8, 0.24).pop();
+      m.push().at(0.5, 0, -0.25), folk(m, 'green', 0.7), m.pop();
     });
-    S.spot('kalshi-lookout', -42, 40, 1.1, 'The lookout', 'The moon up there is Kalshi: a project that grows out of this research.');
+    S.spot('kalshi-lookout', -44, 48, 1.3, 'The lookout', 'The moon up there is Kalshi: a project that grows out of this research.');
 
-    // ---- One ball, all the way round ----
-    // It bounces from the stadium over every court and back. A dotted line shows each flight.
-    const stops = [at.bowl, at.glass, at.track, at.diamond, at.tennis, at.court, latLon(-8, -40)].map((n, i) => (i === 1 ? latLon(-16, 58) : n));
-    const flights = stops.map((a, i) => { const b = stops[(i + 1) % stops.length], w = Math.acos(clamp(dot(a, b), -1, 1)); return { a, b, w, axis: norm(cross(a, b)), up: 0.1 + w * 0.13, sec: 2.6 + w * 2.2 }; });
-    const fly = (f, u) => mulS(spin(f.a, f.axis, f.w * u), S.R * (1.012 + f.up * 4 * u * (1 - u)));
-    for (const f of flights) for (let k = 1, n = Math.round(f.w * 22); k < n; k++) S.mesh.mat(f === flights[0] ? 'white' : 'cyan', f === flights[0] ? 0 : -0.3, 0.95).beam(fly(f, k / n), fly(f, (k + 0.45) / n), S.k * 0.085);
-    const all = flights.reduce((q, f) => q + f.sec, 0);
-    S.mover((m) => { m.mat('orange', 0.2).ball(0.17, 8).mat('ink').ring(0.166, 0.012, 14, 3).push().turn('x', 90).ring(0.166, 0.012, 14, 3).pop(); }, (t) => {
-      let u = ((t % all) + all) % all, i = 0;
-      while (u > flights[i].sec && i < flights.length - 1) u -= flights[i++].sec;
-      const p = fly(flights[i], Math.min(1, u / flights[i].sec)), [x, y, z] = standing(norm(p), 0), a = t * 3;
-      return compose(p, [spin(x, z, a), spin(y, z, a), z], S.k * 1.3);
-    });
-    S.scatter({ count: 420, seed: 5, lat: 14, lon: 6, reach: 44, where: (g, n, k) => g.kind === 'wood' || (g.kind === 'green' && k < 0.1), size: [0.7, 1.15] }, (m, k) => (k > 0.6 ? pine(m, k) : tree(m, k * 2, k > 0.3 ? 'forest' : 'grass')));
-    for (const s of [-1, 1]) S.putAt(at2(at.pitch, -14, s * 5.2, 0), -14 + 90, 1, (m) => { m.mat('white').beam([-0.22, 0, 0], [-0.22, 0.24, 0], 0.03).beam([0.22, 0, 0], [0.22, 0.24, 0], 0.03).beam([-0.22, 0.24, 0], [0.22, 0.24, 0], 0.03); });
-    for (let i = 0; i < 8; i++) S.putAt(at2(at.pitch, -14, Math.sin(i * 2.4) * 3.6, Math.cos(i * 1.9) * 2.4), i * 71, 1.15, (m) => person(m, i % 2 ? 'cyan' : 'white', (i * 0.37) % 1));
-    S.put(8.5, 24, 0, 1.1, (m) => flag(m, 0.9, 'green'));
+    // ---- Two balls in play: one between the pitch and the stadium, one over the court ----
+    const flight = (a, b, up, sec, paint) => {
+      const w = Math.acos(clamp(dot(a, b), -1, 1)), axis = norm(cross(a, b)), fly = (u) => mulS(spin(a, axis, w * u), S.R * (1.03 + up * 4 * u * (1 - u)));
+      S.mover(paint, (t) => {
+        const f = ((t / sec) % 2 + 2) % 2, u = f > 1 ? 2 - f : f, p = fly(u), [x, y, z] = standing(norm(p), 0), q = t * 2.4;
+        return compose(p, [spin(x, z, q), spin(y, z, q), z], S.k * 1.2);
+      });
+    };
+    flight(at.pitch, latLon(17, 1), 0.17, 4.6, (m) => { m.mat('white', 0.4).ball(0.3, 8); for (let i = 0; i < 3; i++) m.push().turn('y', i * 120).at(0, 0, 0.25).mat('ink').box(0.18, 0.18, 0.08).pop(); });
+    flight(at2(at.court, -20, -14.5, 0), at2(at.court, -20, 14.5, 0), 0.13, 3.8, (m) => m.mat('orange', 0.4).ball(0.3, 8).mat('ink').ring(0.285, 0.04, 12, 4));
+    S.scatter({ count: 420, seed: 5, lat: 7, lon: 6, reach: 46, where: (g) => g.kind === 'wood', size: [1, 1.4] }, (m, k) => (k > 0.6 ? fir(m, k) : oak(m, k * 1.5)));
+    for (const s of [-1, 1]) S.putAt(at2(at.pitch, -14, s * 9.4, 0), -14 + 90, 1.1, (m) => m.mat('white', 0.4).beam([-0.4, 0, 0], [-0.4, 0.46, 0], 0.09).beam([0.4, 0, 0], [0.4, 0.46, 0], 0.09).beam([-0.45, 0.46, 0], [0.45, 0.46, 0], 0.09));
+    [[-5.5, 2.6], [-3.6, -3], [4.4, 3.4], [6, -2.4]].forEach(([x, y], i) => S.putAt(at2(at.pitch, -14, x, y), i * 71, 1, (m) => folk(m, i < 2 ? 'red' : 'gold', (i * 0.37) % 1)));
   },
 };
