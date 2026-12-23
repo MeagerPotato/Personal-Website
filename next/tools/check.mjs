@@ -208,6 +208,94 @@ async function map() {
   check('no errors on the map', !errors.length, errors);
   await close();
 }
+/** A hand on the picture: it answers at once, and never ends up somewhere silly. */
+async function hands() {
+  const home = await open('#home');
+  await home.step(3);
+  const body = (id) =>
+    home.page.evaluate((id) => {
+      const e = window.app.seen.find((q) => q.b.id === id);
+      return { x: e.x, y: e.y, px: e.px, R: e.R, yaw: window.app.cam.yaw };
+    }, id);
+  const a = await body('about');
+  await home.page.mouse.move(a.x, a.y);
+  await home.page.mouse.down();
+  await home.page.mouse.move(a.x + 120, a.y, { steps: 6 });
+  await home.step(0.01);
+  const went = (a.yaw - (await body('about')).yaw) * a.px;
+  check('a drag of 120 pixels turns the globe by 120', Math.abs(went - 120) < 6, went);
+  await home.page.mouse.up();
+  await home.page.evaluate(() => {
+    for (let i = 0; i < 6; i++) window.app.drag(30, 0, 16);
+    window.app.throw();
+  });
+  const from = (await body('about')).yaw;
+  await home.step(0.3);
+  check('a throw coasts', from - (await body('about')).yaw > 0.1);
+  await home.page.mouse.down();
+  await home.page.mouse.up();
+  await home.step(0.1);
+  check('catching it opens nothing', (await home.state()).view === 'home', await home.state());
+
+  await home.page.evaluate(() => (location.hash = 'days2meet'));
+  await home.step(5);
+  await home.page.evaluate(() => window.app.see(window.app.worlds.days2meet.spots[0].id));
+  await home.step(1.5);
+  const out = [];
+  for (const [dx, dy] of [
+    [0, 240],
+    [600, 0],
+    [0, -500],
+    [-1200, 0],
+  ]) {
+    await home.page.evaluate(([x, y]) => window.app.drag(x, y, 500), [dx, dy]);
+    await home.step(0.5);
+    out.push(
+      await home.page.evaluate(() => {
+        const w = window.app.worlds.days2meet;
+        return Math.hypot(...window.app.cam.eye.map((v, i) => v - w.pos[i])) / w.R;
+      }),
+    );
+  }
+  check('dragging round a landmark never goes underground', Math.min(...out) > 1.15, out);
+
+  await home.page.evaluate(() => (location.hash = 'fly'));
+  await home.step(3);
+  const b = await body('software');
+  await home.page.mouse.move(b.x, b.y);
+  await home.page.mouse.down();
+  await home.page.mouse.move(b.x + 150, b.y + 40, { steps: 5 });
+  await home.step(0.5);
+  const steers = await home.page.evaluate(() => !!window.app.hold);
+  await home.page.mouse.up();
+  await home.step(2);
+  const off = await home.page.evaluate(() => {
+    const d = window.app.cam.yaw - window.app.ship.heading - Math.PI;
+    return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  });
+  check('in flight a drag from a planet steers', steers && (await home.state()).view === 'fly');
+  check('and the camera stays behind the ship', off < 0.1, off);
+  check('no errors by hand', !home.errors.length, home.errors);
+  await home.close();
+}
+/** As it is for real, with its own clock: a sun's page opened directly, and every world painted. */
+async function alive() {
+  const { page, errors, close } = await open('#software', {
+    init: () => {
+      window.still = false;
+    },
+    context: { viewport: { width: 480, height: 320 } },
+  });
+  check('a sun opens directly', (await page.locator('#page h1').innerText()) === 'Software');
+  await page
+    .waitForFunction(() => !window.app.painting && !window.app.painters.length, null, {
+      timeout: 60_000,
+    })
+    .catch(() => {});
+  const n = await page.evaluate(() => Object.keys(window.app.worlds).length);
+  check('workers paint every world, then go home', n === 19 && !errors.length, { n, errors });
+  await close();
+}
 async function others() {
   const calm = await open('#home', {
     context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 640 } },
@@ -256,7 +344,7 @@ async function others() {
   await none.close();
 }
 const t = Date.now();
-await Promise.all([pages(), flying(), map(), others()]);
+await Promise.all([pages(), flying(), map(), others(), hands(), alive()]);
 console.log(
   `${failed ? failed + ' failed' : 'all good'}, ${((Date.now() - t) / 1000).toFixed(0)} s`,
 );

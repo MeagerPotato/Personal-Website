@@ -57,6 +57,7 @@ class App {
       this.calm = still.matches;
     });
     this.t = START;
+    this.low = 0; // steps down in quality on a slow machine: 0, 1, 2
     this.map = { x: 0, v: 0 }; // 0 down among the planets, 1 on the star map
     this.worlds = {};
     this.queue = [];
@@ -69,7 +70,8 @@ class App {
     this.ship.ring = { id: 'about', goal: ringOf(BODY.about), a: 0.4 };
     this.view = 'home';
     this.keys = new Set();
-    this.hold = null;
+    this.hold = null; // where a hand steers to
+    this.press = null; // a hand on a world: it may yet be a tap
     this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 }; // what a hand has done to the view
     this.spin = null; // and how it keeps going after a throw
     this.focus = null;
@@ -102,9 +104,6 @@ class App {
   }
 
   // ---- worlds: painted by workers, or without those, here, a little at a time ----
-  world(b) {
-    return this.worlds[b.id];
-  }
   /** Bring one to the front of the queue. */
   want(id) {
     const i = this.queue.findIndex((b) => b.id === id);
@@ -145,6 +144,7 @@ class App {
   /** Is there still something to paint? */
   get painting() {
     return !!(
+      this.busy ||
       this.queue.length ||
       this.job ||
       this.painted.length ||
@@ -154,7 +154,10 @@ class App {
   /** One world on its way: hand it out, or paint for `ms` right here, or put a finished one up. */
   async build(ms) {
     if (this.busy) return;
-    if (this.painted.length) return this.put(...this.painted.shift());
+    // Putting one up takes a moment: on the way, only the one we are going to.
+    const { trip } = this.ship,
+      i = trip ? this.painted.findIndex(([b]) => b.id === trip.id) : 0;
+    if (this.painted[i]) return this.put(...this.painted.splice(i, 1)[0]);
     if (this.painters.length) {
       const p = this.painters.find((q) => !q.at);
       if (!p || !this.queue.length || performance.now() < this.rest) return;
@@ -209,7 +212,7 @@ class App {
       2,
       Math.round((h * d) / ((this.wide ? 270 : 340) * (this.low ? 0.78 : 1))),
     );
-    this.r.resize(w, h, d, this.cell, this.low ? 2 : 3);
+    this.r.resize(w, h, d, this.cell, 4 - this.low);
   }
   /** The address says what is open. */
   route(first = false) {
@@ -227,7 +230,7 @@ class App {
               : 'home';
     const id = view === 'at' ? name : null,
       was = this.view;
-    this.focus = this.hold = this.hot = null;
+    this.focus = this.hold = this.press = this.hot = null;
     this.reset();
     this.view = view;
     this.id = id;
@@ -331,6 +334,9 @@ class App {
     const turn = (has('KeyA', 'ArrowLeft') ? 1 : 0) - (has('KeyD', 'ArrowRight') ? 1 : 0);
     let thrust = has('KeyW', 'ArrowUp') ? 1 : 0,
       aim = null;
+    // A finger that stays on a world, or slides off it, steers like any other. A tap goes there.
+    if (this.press && !this.hold && (this.press.far > 8 || performance.now() - this.press.at > 220))
+      this.hold = this.press;
     if (this.hold) {
       const e = this.cam.eye,
         d = this.ray(this.hold.x, this.hold.y),
@@ -509,7 +515,11 @@ class App {
   }
   within() {
     const { turn } = this;
-    turn.pitch = clamp(turn.pitch, -1.1, 1.05);
+    if (this.focus) {
+      // Round a landmark, not round its back and into the ground.
+      turn.yaw = clamp(turn.yaw, -0.8, 0.8);
+      turn.pitch = clamp(turn.pitch, -0.25, 0.75);
+    } else turn.pitch = clamp(turn.pitch, -1.1, 1.05);
     turn.x = clamp(turn.x, -420, 420);
     turn.z = clamp(turn.z, -420, 420);
   }
@@ -850,13 +860,16 @@ class App {
       if (e.button) return;
       c.setPointerCapture(e.pointerId);
       at.set(e.pointerId, [e.clientX, e.clientY]);
-      moved = 0;
+      moved = this.spin && this.spin.free ? 8 : 0; // catching what was thrown is no tap
       gap = 0;
       last = e.timeStamp;
-      this.spin = null; // caught
+      this.spin = null;
       pressed = this.pick(e.clientX, e.clientY);
-      if (this.view === 'fly' && !pressed)
-        this.hold = { x: e.clientX, y: e.clientY, two: at.size > 1 };
+      if (this.view === 'fly') {
+        const p = { x: e.clientX, y: e.clientY, two: at.size > 1, at: performance.now(), far: 0 };
+        if (pressed && !this.hold) this.press = p;
+        else this.hold = p;
+      }
       if (document.activeElement !== document.body) document.activeElement?.blur();
     });
     on(c, 'pointermove', (e) => {
@@ -873,9 +886,9 @@ class App {
         dy = e.clientY - was[1];
       at.set(e.pointerId, [e.clientX, e.clientY]);
       moved += Math.abs(dx) + Math.abs(dy);
-      if (this.hold) {
-        this.hold.x = e.clientX;
-        this.hold.y = e.clientY;
+      if (this.view === 'fly') {
+        const p = this.hold || this.press;
+        if (p) Object.assign(p, { x: e.clientX, y: e.clientY, far: moved });
         return;
       }
       if (at.size === 2) {
@@ -890,14 +903,14 @@ class App {
     });
     const up = (e) => {
       if (!at.delete(e.pointerId)) return;
-      if (moved < 8 && e.type === 'pointerup') {
+      if (moved < 8 && e.type === 'pointerup' && !(pressed && this.hold)) {
         const b = this.pick(e.clientX, e.clientY);
         if (b && b === pressed && b.id !== this.id) this.open(b);
         else if (this.far) this.arrive();
         else if (this.focus) this.see(null);
       }
       if (!at.size) {
-        this.hold = null;
+        this.hold = this.press = null;
         this.throw();
       } else if (this.hold) {
         const [x, y] = at.values().next().value; // the finger that is still there
@@ -959,7 +972,7 @@ class App {
     on(window, 'keyup', (e) => this.keys.delete(e.code));
     on(window, 'blur', () => {
       this.keys.clear();
-      this.hold = null;
+      this.hold = this.press = null;
     });
   }
   zoom(k) {
@@ -1023,8 +1036,12 @@ async function start() {
   let app;
   try {
     app = new App();
-    const first = BODY[app.id || 'about']; // where we are, whole; the rest while we fly
-    while (!app.worlds[first.id] && !first.missed) {
+    // Where we are, whole; the rest while we fly. A sun needs no painting. And after eight seconds
+    // we start with plain balls rather than nothing.
+    const at = BODY[app.id || 'about'],
+      first = at.kind === 'sun' ? BODY.about : at,
+      until = performance.now() + 8000;
+    while (!app.worlds[first.id] && !first.missed && performance.now() < until) {
       await app.build(1e4);
       await new Promise((done) => setTimeout(done, 4));
     }
@@ -1050,10 +1067,12 @@ async function start() {
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
     if (app.painting) app.build(app.ship.trip ? 2 : 3);
+    else for (const p of app.painters.splice(0)) p.terminate();
     // A slow machine gets fewer, larger pixels.
-    slow += ((ms > 26 ? 1 : 0) - slow) * 0.02;
-    if (slow > 0.7 && !app.low && !app.queue.length && now > 9000 && !window.still) {
-      app.low = true;
+    slow = app.painting ? 0 : slow + ((ms > 26 ? 1 : 0) - slow) * 0.02;
+    if (slow > 0.7 && app.low < 2 && now > 9000) {
+      app.low++;
+      slow = 0;
       app.size();
     }
   };

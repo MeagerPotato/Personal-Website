@@ -331,7 +331,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
   font-size: 17px;
 }
 
-/* ---- landmarks: a small gold diamond on each, on the picture's own pixels ---- */
+/* ---- landmarks: a small gold diamond on each ---- */
 .pin {
   position: absolute;
   left: -22px;

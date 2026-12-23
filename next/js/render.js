@@ -149,7 +149,7 @@ export class Renderer {
   }
 
   /** `cell` is how many real pixels one of ours covers; `fine`, how many samples a side it is mixed from. */
-  resize(cssW, cssH, dpr, cell, fine = 4) {
+  resize(cssW, cssH, dpr, cell, fine) {
     const gl = this.gl,
       w = Math.ceil((cssW * dpr) / cell),
       h = Math.ceil((cssH * dpr) / cell);
