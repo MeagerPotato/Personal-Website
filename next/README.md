@@ -43,5 +43,9 @@ face`, with `push at turn scale pop` round them. Faces are one-sided and counter
 - **It belongs to its space.** Two or three main materials per world, muted, near the colours of its system;
   one small accent. Shadows and nights do the rest, so leave dark things dark.
 - **Every world moves**: besides turning, a few small things live on it.
-- Everything is drawn in big pixels: about 14 of them to a unit when a planet fills the screen. Details under
-  0.05 units vanish; thin things need 0.03 or more.
+- **Clean, never noisy.** Each pixel on screen is one flat tone, chosen by a vote of the samples under it; there is
+  no dither. Ground is softened when it is painted (`calm`, bake.js), so a stripe needs to be at least 1.6 degrees
+  wide and a patch 3 degrees. Prefer a few large shapes with a clear edge to many small ones; leave quiet ground.
+- **Landmarks can be read.** A pixel is about R/110 when a planet fills the screen. The main parts of a landmark
+  are 4 pixels or more, walls and poles at least 1.5 (0.12 units), windows 2. Say it with silhouette and one colour.
+  `scene.js` already makes everything a third bigger and strews less than half of what `count` asks for.
