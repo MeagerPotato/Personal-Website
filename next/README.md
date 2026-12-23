@@ -22,7 +22,7 @@ export default {
   surface(n, s) {},   // for unit vector n set s.mat (palette.js), s.tone (-3..3 steps darker or
                       // lighter), s.h (height in radii: 0.01 is a hill, 0.06 a mountain), s.wet (0..1
                       // glints like water), s.glow (0.5: a light that comes on at night; 1: always lit,
-                      // in its own colour). Called about 300,000 times: keep it quick.
+                      // in its own colour). Called about 525,000 times: keep it quick.
   build(S) {},        // stand things on it: S is scene.js
 }
 ```
@@ -43,13 +43,21 @@ face`, with `push at turn scale pop` round them. Faces are one-sided and counter
 - **It belongs to its space.** Two or three main materials per world, muted, near the colours of its system;
   one small accent. Shadows and nights do the rest, so leave dark things dark.
 - **Every world moves**: besides turning, a few small things live on it.
-- **Clean, never noisy.** Every sample is one flat tone, and a pixel on screen is the mix of the 16 under it: flat
+- **Clean, never noisy.** Every sample is one flat tone, and a pixel on screen is the mix of the 9 under it: flat
   inside a shape, a blend where an edge crosses. So things slide through the pixels as they move. Never let one
   sample win the whole pixel: whole pixels then flip as a world turns, which reads as static and as a low frame
   rate. There is no dither. Ground is softened when it is painted (`calm`, bake.js), so a stripe needs to be at least 1.6 degrees
   wide and a patch 3 degrees. Prefer a few large shapes with a clear edge to many small ones; leave quiet ground.
-- **Landmarks can be read.** A pixel is about R/110 when a planet fills the screen. The main parts of a landmark
-  are 4 pixels or more, walls and poles at least 1.5 (0.12 units), windows 2. Say it with silhouette and one colour.
+- **As fine as the machine can draw.** A pixel is as wide as one of the page's own. The page measures what a frame
+  costs (`App.fit`) and picks one of four steps (`FINE`, app.js), so a slow machine gets larger pixels, not fewer
+  pictures a second. Pixels three times as wide made every small planet a blur: a mix of 16 samples has no edges
+  when the planet is 15 pixels across. Stars, orbit dots, outlines and glow are sized in the window (`unit`,
+  render.js), not in pixels, so they look the same at every step.
+- **Edges of painted ground run smoothly.** `paint()` (shaders.js) lets the nine texels around a point vote, so a
+  coast is a line and not a staircase. From far away a coarser map is used (`mid`, `far`), never a sparse one.
+- **Landmarks can be read.** On a phone or a slow machine a pixel is about R/110 when a planet fills the screen. Make
+  the main parts of a landmark 4 of those or more, walls and poles at least 1.5 (0.12 units), windows 2. Say it with
+  silhouette and one colour.
   `scene.js` already makes everything a third bigger and strews less than half of what `count` asks for.
 
 ## Motion
@@ -60,4 +68,5 @@ face`, with `push at turn scale pop` round them. Faces are one-sided and counter
 - **Nothing snaps to whole pixels**: not stars, not orbit dots, not names. Everything has a place between them.
 - **Nothing on the page waits for painting.** Workers paint the worlds (`painter.js`); one finished world goes up
   at a time. Without workers it happens on the page, 3 ms a frame.
-- **P** shows how many pictures a second the screen really gets, and the longest wait for one.
+- **P** shows how many pictures a second the screen really gets, the longest wait for one, and which of the four
+  steps the picture is at.

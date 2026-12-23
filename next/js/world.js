@@ -99,14 +99,14 @@ export class World {
       r = (this.R + h) * this.scale;
     return [0, 1, 2].map((k) => this.pos[k] + (x[k] * n[0] + y[k] * n[1] + z[k] * n[2]) * r);
   }
-  /** `few`: how many pixels its half is across. With very few, its largest shapes and nothing on it. */
+  /** `few`: how many pixels its half is across. With few, nothing stands on it; with fewer, only its largest shapes. */
   draw(r, t, sun, { lod = 0, few = 1e3 } = {}) {
     if (!this.ready) return;
     const c = this.recipe,
       cloud = (c.cloud || 0) * (1 - (this.held || 0)), // the clouds part when we look closer
       R = this.R * this.scale,
       base = { sun, mid: this.pos, R, air: c.air ?? 0.8, amb: c.amb };
-    if (few < 17 && c.surface)
+    if (few < 9 && c.surface)
       return r.ball({ ...base, R: this.R, m: this.m, tex: this.far, amb: 1.7, lod });
     if (c.surface)
       r.ball({
@@ -120,7 +120,7 @@ export class World {
         lod,
         lamp: c.lamp,
       });
-    {
+    if (few >= 17 || !c.surface) {
       const ball = c.surface ? R : 0;
       if (this.scenery)
         r.model({ ...base, R: ball, mesh: this.scenery, m: this.m, sway: c.sway || 0 });

@@ -28,7 +28,7 @@
     const w = new World(rec),
       space = q.get('space') || rec.space || 'home',
       st = stars(r);
-    const run = paint(w.recipe, n('tex', 512));
+    const run = paint(w.recipe, n('tex', 1024));
     let step = run.next();
     while (!step.done) step = run.next();
     w.take(r, step.value);
@@ -41,12 +41,14 @@
       pull: 1,
     }));
     function draw(t) {
+      const cell = n('cell', 1) * devicePixelRatio;
       r.resize(
         innerWidth,
         innerHeight,
         devicePixelRatio,
-        n('cell', Math.max(1, Math.round(innerHeight / 270))) * devicePixelRatio,
-        n('fine', 4),
+        cell,
+        n('fine', 3),
+        (innerHeight * devicePixelRatio) / 270 / cell,
       );
       w.turn(t);
       const d = n('d', 46),

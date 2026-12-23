@@ -300,6 +300,11 @@ async function alive() {
     .catch(() => {});
   const n = await page.evaluate(() => Object.keys(window.app.worlds).length);
   check('workers paint every world, then go home', n === 19 && !errors.length, { n, errors });
+  // With all the time in the world a pixel is one of the page's own; with none it is the largest.
+  const wide = await page.evaluate(() =>
+    [1e9, 0].map((ms) => (window.app.fit(ms), window.app.canvas.width)),
+  );
+  check('the picture is as fine as the machine can draw', wide.join() === '480,160', wide);
   await close();
 }
 async function others() {
