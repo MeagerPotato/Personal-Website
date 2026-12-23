@@ -57,9 +57,9 @@ export const PAGES = {
     kind: 'project',
     title: 'Cal Hacks 13.0',
     summary:
-      "Berkeley's hackathon, October 23 to 25, 2026, for more than 3,000 attendees, seen from the organizing side: I plan its catering and hacker buses.",
+      "Berkeley's hackathon, October 23 to 25, 2026, for more than 3,000 attendees, seen from the organizing side: I planned its catering and hacker buses.",
     system: 'hackathons',
-    status: 'In progress',
+    status: 'Completed',
     when: 'Oct 2026',
     role: 'Logistics, for Hackathons @ Berkeley',
     links: [],
@@ -67,7 +67,7 @@ export const PAGES = {
       {
         id: '',
         title: '',
-        html: '<p>I work on it as logistics director at <a href="#hackathons-at-berkeley">Hackathons @ Berkeley</a>, the student team that runs it: if the food arrives and the buses show up, my part went well.</p>',
+        html: '<p>I worked on it as logistics director at <a href="#hackathons-at-berkeley">Hackathons @ Berkeley</a>, the student team that runs it: if the food arrived and the buses showed up, my part went well.</p>',
       },
     ],
   },
@@ -90,10 +90,7 @@ export const PAGES = {
       'Playwright',
       'Vitest',
     ],
-    links: [
-      ['Open it', 'https://canadian-fish.vercel.app'],
-      ['Code on GitHub', 'https://github.com/MeagerPotato/Canadian-Fish-Demo'],
-    ],
+    links: [['Code on GitHub', 'https://github.com/MeagerPotato/Canadian-Fish-Demo']],
     parts: [
       {
         id: '',
@@ -268,17 +265,17 @@ export const PAGES = {
     kind: 'project',
     title: 'Hackathons @ Berkeley',
     summary:
-      'Logistics director for the student team behind Cal Hacks: catering and hacker buses for 3,000+ attendees, and merchandise from vendor quotes to delivery.',
+      'Logistics for the student team behind Cal Hacks: catering and hacker buses for 3,000+ attendees, and merchandise from vendor quotes to delivery.',
     system: 'hackathons',
     status: 'In progress',
     when: 'Sep 2026',
-    role: 'Logistics Director',
+    role: 'Logistics Director 2026, Logistics Lead 2027',
     links: [],
     parts: [
       {
         id: '',
         title: '',
-        html: '<p>Hackathons @ Berkeley is the student team that runs Cal Hacks. As its logistics director I handle the parts of a hackathon nobody notices until they go wrong: the catering for <a href="#cal-hacks-13">Cal Hacks 13.0</a> and its more than 3,000 attendees, the hacker buses that bring them, and the event\'s merchandise, sourced end to end from vendor quotes to delivery.</p>',
+        html: '<p>Hackathons @ Berkeley is the student team that runs Cal Hacks. As its logistics director for 2026 and its logistics lead for 2027 I handle the parts of a hackathon nobody notices until they go wrong: the catering for <a href="#cal-hacks-13">Cal Hacks 13.0</a> and its more than 3,000 attendees, the hacker buses that bring them, and the event\'s merchandise, sourced end to end from vendor quotes to delivery.</p>',
       },
     ],
   },
@@ -414,12 +411,12 @@ export const PAGES = {
       {
         id: '',
         title: '',
-        html: "<p>I'm Allen, an aerospace engineering student at UC Berkeley (class of 2030). I want to work on autonomous flight, robotics and spacecraft systems, and on the AI that runs them.</p><p>At AFRL I took a staged-recovery rocket through eleven design iterations to a 3,200-foot flight. At Berkeley I'm building an ESP32 telemetry and black-box system on Cal Aero SAE's avionics team and running logistics for Cal Hacks 13.0.</p>",
+        html: "<p>I'm Allen, an aerospace engineering student at UC Berkeley (class of 2030). I want to work on autonomous flight, robotics and spacecraft systems, and on the AI that runs them.</p><p>At AFRL I took a staged-recovery rocket through eleven design iterations to a 3,200-foot flight. At Berkeley I'm building an ESP32 telemetry and black-box system on Cal Aero SAE's avionics team, and I ran logistics for Cal Hacks 13.0.</p>",
       },
       {
         id: 'berkeley',
         title: 'Berkeley',
-        html: "<p>I'm on Cal Aero SAE's avionics team, where I built a motor test jig that measures thrust to choose the motors for our competition RC plane, and I'm designing an ESP32 telemetry and black-box system that corrects for turbulence through the propellers' power. I'm also logistics director at <a href=\"#hackathons-at-berkeley\">Hackathons @ Berkeley</a>: catering, hacker buses, and merchandise for <a href=\"#cal-hacks-13\">Cal Hacks 13.0</a>, with more than 3,000 attendees. And since October 2026 I've been a student lab assistant in Prof. Yvette Fisher's lab, a neuroscience lab studying how fruit fly compass neurons recalibrate from what the fly sees: I keep the fly stocks and help with the engineering, from 3D printing and microcontrollers to building rigs.</p>",
+        html: "<p>I'm on Cal Aero SAE's avionics team, where I built a motor test jig that measures thrust to choose the motors for our competition RC plane, and I'm designing an ESP32 telemetry and black-box system that corrects for turbulence through the propellers' power. I'm also logistics director for 2026 and logistics lead for 2027 at <a href=\"#hackathons-at-berkeley\">Hackathons @ Berkeley</a>: catering, hacker buses, and merchandise for <a href=\"#cal-hacks-13\">Cal Hacks 13.0</a>, with more than 3,000 attendees. And since October 2026 I've been a student lab assistant in Prof. Yvette Fisher's lab, a neuroscience lab studying how fruit fly compass neurons recalibrate from what the fly sees: I keep the fly stocks and help with the engineering, from 3D printing and microcontrollers to building rigs.</p>",
       },
       {
         id: 'rockets',
@@ -475,7 +472,7 @@ export const PAGES = {
       {
         id: 'experience',
         title: 'Experience',
-        html: '<ol class="cv"><li><h3>Student Lab Assistant</h3><p class="at">Fisher Lab, UC Berkeley, Berkeley, CA<span>Oct 2026 – Present</span></p><ul><li>Maintain fly stocks and provide engineering support (3D printing, microcontrollers, rig building) for a neuroscience lab studying how fruit fly compass neurons recalibrate from visual input.</li></ul></li><li><h3>Logistics Director</h3><p class="at">Hackathons @ Berkeley, Berkeley, CA<span>Fall 2026 – Present</span></p><ul><li>Plan catering and hacker buses for Cal Hacks 13.0 (3,000+ attendees); source its merchandise from quote to delivery.</li></ul></li><li><h3>Avionics Team Member</h3><p class="at">Cal Aero SAE, Berkeley, CA<span>Fall 2026 – Present</span></p><ul><li>Built a universal motor test jig that measures thrust to choose motors for the competition RC plane.</li><li>Designing an ESP32 telemetry and black-box system for autonomous turbulence correction via propeller power.</li></ul></li><li><h3>Hacker &amp; Attendee</h3><p class="at">Y Combinator Startup School, San Francisco, CA<span>Summer 2026</span></p><ul><li>Attended YC\'s in-person Startup School; placed 5th of 1,000+ at the Corgi Hackathon with RunItBack, built in 12 hours, which turns one photo into a 3D environment for dementia reminiscence therapy.</li></ul></li><li><h3>Systems Engineering Intern</h3><p class="at">Raytheon, Fullerton, CA<span>Summer 2025</span></p><ul><li>Reverse-engineered an Arduino-based robotic system and produced its technical documentation, wiring diagrams, and CAD models.</li><li>Shadowed engineering workflows across the mechanical, electrical, software, and systems departments; attended product development briefings and radar test site visits.</li></ul></li><li><h3>Engineer Intern</h3><p class="at">Air Force Research Laboratory, Albuquerque, NM<span>Jun – Aug 2024</span></p><ul><li>Workshop and museum assistant at Explora Science Center and Kirtland AFB; built prototypes with FDM and resin 3D printing, laser cutting, and lathe and mill CNC machining.</li><li>Personal project: a staged-recovery rocket, taken through 11 design iterations to a 3,200 ft flight and a parachute recovery.</li></ul></li></ol>',
+        html: '<ol class="cv"><li><h3>Student Lab Assistant</h3><p class="at">Fisher Lab, UC Berkeley, Berkeley, CA<span>Oct 2026 – Present</span></p><ul><li>Maintain fly stocks and provide engineering support (3D printing, microcontrollers, rig building) for a neuroscience lab studying how fruit fly compass neurons recalibrate from visual input.</li></ul></li><li><h3>Logistics Director 2026, Logistics Lead 2027</h3><p class="at">Hackathons @ Berkeley, Berkeley, CA<span>Fall 2026 – Present</span></p><ul><li>Planned catering and hacker buses for Cal Hacks 13.0 (3,000+ attendees); sourced its merchandise from quote to delivery.</li></ul></li><li><h3>Avionics Team Member</h3><p class="at">Cal Aero SAE, Berkeley, CA<span>Fall 2026 – Present</span></p><ul><li>Built a universal motor test jig that measures thrust to choose motors for the competition RC plane.</li><li>Designing an ESP32 telemetry and black-box system for autonomous turbulence correction via propeller power.</li></ul></li><li><h3>Hacker &amp; Attendee</h3><p class="at">Y Combinator Startup School, San Francisco, CA<span>Summer 2026</span></p><ul><li>Attended YC\'s in-person Startup School; placed 5th of 1,000+ at the Corgi Hackathon with RunItBack, built in 12 hours, which turns one photo into a 3D environment for dementia reminiscence therapy.</li></ul></li><li><h3>Systems Engineering Intern</h3><p class="at">Raytheon, Fullerton, CA<span>Summer 2025</span></p><ul><li>Reverse-engineered an Arduino-based robotic system and produced its technical documentation, wiring diagrams, and CAD models.</li><li>Shadowed engineering workflows across the mechanical, electrical, software, and systems departments; attended product development briefings and radar test site visits.</li></ul></li><li><h3>Engineer Intern</h3><p class="at">Air Force Research Laboratory, Albuquerque, NM<span>Jun – Aug 2024</span></p><ul><li>Workshop and museum assistant at Explora Science Center and Kirtland AFB; built prototypes with FDM and resin 3D printing, laser cutting, and lathe and mill CNC machining.</li><li>Personal project: a staged-recovery rocket, taken through 11 design iterations to a 3,200 ft flight and a parachute recovery.</li></ul></li></ol>',
       },
       {
         id: 'education',

@@ -1,22 +1,35 @@
-// Everything on the canvas is drawn into a picture that holds no colours, only: which material (r),
-// which tone of it (g), how much it glows (b), how much air is in front (a). It is a few times
-// finer than what is shown: each pixel on screen is then VOTED for by the samples under it, one
-// material and one flat tone, and lone pixels join their neighbours. No dither: clean shapes.
+// Worlds are drawn into a picture that holds no colours, only: which material (r), which tone of it
+// (g), how much it glows (b), how much air is in front (a). It is a few times finer than what is
+// shown. Each sample gets one flat colour, and each pixel on screen is the mix of the samples under
+// it: flat inside a shape, and a blend where an edge crosses it. So a shape that moves slides through
+// the pixels. (One winner a pixel is crisper in a still, but then whole pixels flip as things turn,
+// which looks like static and like a low frame rate.) No dither.
 
 export const COMMON = `
 const float PI = 3.14159265;
 vec4 pack(int row, float tone, float glow, float air){
   return vec4(float(row) / 255.0, clamp(tone, 0.0, 7.0) / 8.0, glow, air);
 }`;
+/** Straight to colours, for what is not a world: stars and space. */
+export const INK = `
+uniform sampler2D uLut;
+vec3 flatInk(int row, int tone){ return texelFetch(uLut, ivec2(clamp(tone, 0, 7), row), 0).rgb; }
+// Flat tones, with the edge between two of them as wide as \`w\` says.
+vec3 ink(int row, float t, float w){
+  t = clamp(t, 0.0, 7.0);
+  float k = floor(t);
+  return mix(flatInk(row, int(k)), flatInk(row, int(k) + 1), clamp((t - k - 0.5) / max(w, 1e-4) + 0.5, 0.0, 1.0));
+}`;
 
 export const LIGHT = `
-uniform vec3 uSun, uEye, uMid; uniform mat4 uSVP; uniform sampler2D uSM; uniform float uShadow, uAmb, uBall;
+uniform vec3 uSun, uEye, uMid; uniform mat4 uSVP; uniform lowp sampler2DShadow uSM; uniform float uShadow, uAmb, uBall;
 // 1 in the light, 0 where something stands between here and the sun.
 float shade(vec3 wp, vec3 n){
   if (uShadow < 0.5) return 1.0;
   vec3 q = (uSVP * vec4(wp + n * 0.05, 1.0)).xyz * 0.5 + 0.5;
   if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 1.0;
-  return texture(uSM, q.xy).r < q.z - 0.002 ? 0.0 : 1.0;
+  // The card mixes four neighbours, which puts the edge between texels: it glides, and stays sharp.
+  return smoothstep(0.3, 0.7, texture(uSM, vec3(q.xy, q.z - 0.002)));
 }
 // Day on this side of the ball, whatever stands on it.
 float day(vec3 up, vec3 L){ return smoothstep(-0.16, 0.22, dot(up, L)); }`;
@@ -192,7 +205,7 @@ void main(){
 export const DOT_VS = `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz size | row tone glow phase
 uniform mat4 uVP; uniform vec3 uEye; uniform float uTile, uTime, uFine; uniform vec2 uRes;
-flat out vec4 vQ; flat out float vS;
+flat out vec4 vQ; flat out vec3 vS; // vS: size, and where its middle is, in pixels
 void main(){
   vec3 p = aP.xyz;
   float s = aP.w, near = 1.0;
@@ -203,43 +216,40 @@ void main(){
     near = smoothstep(uTile * 0.5, uTile * 0.36, d) * smoothstep(8.0, 40.0, d);
   }
   gl_Position = uVP * vec4(p, 1.0);
-  // Snap to whole pixels of the shown picture, so that a dot is one clean square.
-  vec2 g = (gl_Position.xy / gl_Position.w * 0.5 + 0.5) * uRes;
-  g = floor(g) + (mod(s, 2.0) < 0.5 ? 0.0 : 0.5);
-  gl_Position.xy = (g / uRes * 2.0 - 1.0) * gl_Position.w;
-  gl_PointSize = s * uFine;
-  vS = s;
+  gl_PointSize = uTile > 0.0 ? s + 2.0 : s * uFine;
+  vS = vec3(s, (gl_Position.xy / gl_Position.w * 0.5 + 0.5) * uRes);
   float tw = uTile > 0.0 ? 0.6 * sin(uTime * (0.6 + aQ.w * 1.7) + aQ.w * 40.0) : 0.0;
-  vQ = vec4(aQ.x, (aQ.y + tw) * near, aQ.z * near, near);
-  if (near < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vQ = vec4(aQ.x, aQ.y + tw, aQ.z, near);
+  if (near < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+export const DOT_FS = `
+flat in vec4 vQ; flat in vec3 vS; out vec4 o;
+void main(){ o = pack(int(vQ.x), vQ.y, vQ.z, 0.0); }`;
+// A star is a square of one pixel, or a small cross. It covers each pixel under it by as much as it
+// lies on it, so it glides instead of hopping from one to the next.
+export const STAR_FS = `
+flat in vec4 vQ; flat in vec3 vS; out vec4 o;
+void main(){
+  vec2 d = abs(gl_FragCoord.xy - vS.yz), one = clamp(1.0 - d, 0.0, 1.0), all = clamp(vS.x * 0.5 + 0.5 - d, 0.0, 1.0);
+  float far = max(d.x, d.y), k = vS.x > 2.5 ? max(all.x * one.y, one.x * all.y) : one.x * one.y;
+  if (k <= 0.0) discard;
+  float t = vQ.y - (vS.x > 2.5 ? far * 1.3 : 0.0);
+  o = vec4(ink(int(vQ.x), t, 1.0), vQ.z * smoothstep(1.4, 0.4, far)) * pow(k, 0.75) * vQ.w;
 }`;
 // The same stars at speed: each one a line as long as the way we came in a moment.
 export const STREAK_VS = `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz end | row tone glow phase
 uniform mat4 uVP; uniform vec3 uEye, uPull; uniform float uTile;
-flat out int vRow; out float vTone;
+flat out int vRow; out vec2 vTone;
 void main(){
   vec3 p = uEye + (fract((aP.xyz * uTile - uEye) / uTile + 0.5) - 0.5) * uTile;
   float d = length(p - uEye), k = smoothstep(uTile * 0.5, uTile * 0.3, d);
   gl_Position = uVP * vec4(p + uPull * aP.w * (0.5 + aQ.w), 1.0);
   vRow = int(aQ.x);
-  vTone = mix(aQ.y + 1.2, 1.6, aP.w) * k;
-  if (k < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vTone = vec2(aQ.y + 1.2, k * (1.0 - aP.w));
+  if (k < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
-export const STREAK_FS = `flat in int vRow; in float vTone; out vec4 o; void main(){ o = pack(vRow, vTone, 0.3, 0.0); }`;
-export const DOT_FS = `
-flat in vec4 vQ; flat in float vS; out vec4 o;
-void main(){
-  if (vS > 2.5) {
-    // The bigger ones are small crosses.
-    vec2 q = abs(gl_PointCoord - 0.5) * vS;
-    if (min(q.x, q.y) > 0.5) discard;
-    float far = max(q.x, q.y);
-    o = pack(int(vQ.x), vQ.y - far * 1.3, vQ.z * (far < 0.6 ? 1.0 : 0.3), 0.0);
-    return;
-  }
-  o = pack(int(vQ.x), vQ.y, vQ.z, 0.0);
-}`;
+export const STREAK_FS = `flat in int vRow; in vec2 vTone; out vec4 o; void main(){ o = vec4(ink(vRow, vTone.x, 1.0), 0.3) * vTone.y; }`;
 
 // ---- space: the disc of the galaxy, a slow liquid seen from above, or edge on ----
 export const SPACE_FS = `
@@ -269,7 +279,7 @@ void main(){
   vec2 s = ((px + 0.5) / uRes * 2.0 - 1.0) * uTan;
   vec3 rd = normalize(uFwd + uRight * s.x + uUp * s.y);
   float down = -rd.y;
-  float tone, haze = 1.0; int row = uRow0;
+  float tone, haze = 1.0, mine = -1.0;
   float t = down > 0.004 ? (uEye.y + uDeep) / down : 1e5;
   vec2 g = uEye.xz + rd.xz * min(t, 9000.0);
   // Who owns this stretch of space?
@@ -299,9 +309,15 @@ void main(){
     haze = smoothstep(uHaze.x, uHaze.y, t);
     tone = mix(tone, sky, haze);
     // Two systems' colours meet like two paints: the fold decides how far each one reaches.
-    row += second / best + h * 0.5 * (1.0 - haze) > 1.02 ? si : bi;
-  } else { tone = sky; row += bi; }
-  o = pack(row, tone, 0.0, 0.0);
+    int a = min(bi, si), b = max(bi, si);
+    bi = a; si = b;
+    mine = (w[b] - w[a]) / best + h * 0.5 * (1.0 - haze);
+  } else tone = sky;
+  float soft = fwidth(tone);
+  vec3 c = ink(uRow0 + bi, tone, soft);
+  float k = clamp(mine / max(fwidth(mine), 1e-4) + 0.5, 0.0, 1.0);
+  if (k > 0.0) c = mix(c, ink(uRow0 + si, tone, soft), k);
+  o = vec4(c, 0.0);
 }`;
 
 // ---- the wake: a small fluid on the disc, moving with the camera ----
@@ -324,65 +340,47 @@ void main(){
   o = clamp(s, -2.0, 2.0) * min(edge.x, edge.y);
 }`;
 
-// ---- the vote: which material and which flat tone each shown pixel gets ----
-export const VOTE_FS = `
+// ---- samples to pixels ----
+export const MIX_FS = `
 in vec2 v; out vec4 o;
-uniform sampler2D uG, uZ, uSky; uniform vec2 uRes; uniform float uNear, uFar; uniform int uFine;
+uniform sampler2D uG, uZ, uSky; uniform vec2 uRes; uniform float uNear, uFar; uniform int uFine; uniform vec3 uAirA, uAirB;
 float lin(float d){ d = d * 2.0 - 1.0; return 2.0*uNear*uFar / (uFar + uNear - d*(uFar - uNear)); }
-float z(ivec2 p){ return lin(texelFetch(uZ, clamp(p, ivec2(0), ivec2(uRes) - 1) * uFine + uFine / 2, 0).r); }
+float z(ivec2 q){ return lin(texelFetch(uZ, clamp(q, ivec2(0), ivec2(uRes) * uFine - 1), 0).r); }
 void main(){
   ivec2 p = ivec2(v * uRes);
   vec4 sky = texelFetch(uSky, p, 0);
-  // Collect the samples by material. What stands in front counts a little more, so thin things hold.
-  int row[4] = int[4](-1, -1, -1, -1);
-  float n[4] = float[4](0., 0., 0., 0.), tone[4] = float[4](0., 0., 0., 0.), glow[4] = float[4](0., 0., 0., 0.);
-  float air = 0.0;
+  // The samples by colour: what covers most of the pixel counts a little more than its share, so
+  // that shapes stay crisp.
+  int key[5] = int[5](-1, -1, -1, -1, -1);
+  float n[5] = float[5](0., 0., 0., 0., 0.);
+  vec4 sum[5] = vec4[5](vec4(0), vec4(0), vec4(0), vec4(0), vec4(0));
   for (int j = 0; j < uFine; j++) for (int i = 0; i < uFine; i++) {
     ivec2 q = p * uFine + ivec2(i, j);
     vec4 g = texelFetch(uG, q, 0);
-    air += g.a;
-    bool behind = texelFetch(uZ, q, 0).r > 0.99999;
-    if (behind) g = sky;
-    int r = int(g.r * 255.0 + 0.5);
-    float w = behind ? 0.7 : g.b > 0.3 ? 2.2 : 1.0;
-    for (int k = 0; k < 4; k++) if (row[k] == r || row[k] < 0) { row[k] = r; n[k] += w; tone[k] += w * g.g; glow[k] += w * g.b; break; }
-  }
-  int k = 0;
-  for (int i = 1; i < 4; i++) if (n[i] > n[k]) k = i;
-  float t = tone[k] / n[k] * 8.0, gl = glow[k] / n[k];
-  // An edge in front of something further away catches a little light; what is behind it, a little shade.
-  float me = z(p);
-  if (me < uFar * 0.9) {
-    float a = z(p + ivec2(0,1)), c = z(p + ivec2(-1,0)), e = z(p + ivec2(1,0)), f = z(p + ivec2(0,-1));
-    float far = 0.006 * me + 0.14;
-    if (max(a - me, c - me) > far && gl < 0.2) t += 0.6 * smoothstep(1.5, 4.0, t);
-    if (max(max(me - a, me - c), max(me - e, me - f)) > far) t -= 0.7;
-  }
-  o = vec4(float(row[k]) / 255.0, clamp(floor(t + 0.5), 0.0, 7.0) / 8.0, gl, floor(air / float(uFine * uFine) * 5.0 + 0.5) / 5.0);
-}`;
-// ---- the last pass: lone pixels join their neighbours, then tones become colours ----
-export const INK_FS = `
-in vec2 v; out vec4 o;
-uniform sampler2D uG, uLut; uniform vec2 uRes; uniform vec3 uAirA, uAirB;
-vec4 at(ivec2 p){ return texelFetch(uG, clamp(p, ivec2(0), ivec2(uRes) - 1), 0); }
-bool same(vec4 a, vec4 b){ return abs(a.r - b.r) < 0.002 && abs(a.g - b.g) < 0.06; }
-void main(){
-  ivec2 p = ivec2(v * uRes);
-  vec4 g = at(p);
-  if (g.b < 0.25) {
-    vec4 q[4] = vec4[4](at(p + ivec2(0,1)), at(p + ivec2(-1,0)), at(p + ivec2(1,0)), at(p + ivec2(0,-1)));
-    int mine = 0, best = 0, bi = 0;
-    for (int i = 0; i < 4; i++) {
-      if (same(q[i], g)) mine++;
-      int c = 0;
-      for (int j = 0; j < 4; j++) if (same(q[i], q[j])) c++;
-      if (q[i].b < 0.25 && c > best) { best = c; bi = i; }
+    float d = texelFetch(uZ, q, 0).r, w = 0.7;
+    int r = 1000;
+    vec4 c = sky;
+    if (d < 0.99999) {
+      // An edge in front of something further away catches a little light; what is behind it, a
+      // little shade. Both a pixel wide.
+      float t = g.g * 8.0, me = lin(d), far = 0.006 * me + 0.14;
+      float a = z(q + ivec2(0,uFine)), b = z(q - ivec2(uFine,0)), e = z(q + ivec2(uFine,0)), f = z(q - ivec2(0,uFine));
+      if (max(a - me, b - me) > far && g.b < 0.2) t += 0.6 * smoothstep(1.5, 4.0, t);
+      if (max(max(me - a, me - b), max(me - e, me - f)) > far) t -= 0.7;
+      int row = int(g.r * 255.0 + 0.5), tone = int(clamp(t + 0.5, 0.0, 7.0));
+      r = row * 8 + tone;
+      c = vec4(flatInk(row, tone), g.b);
+      w = g.b > 0.3 ? 2.0 : 1.0;
     }
-    if (mine == 0 && best >= 2 || mine == 1 && best == 3) g.rg = q[bi].rg;
+    float air = floor(g.a * 5.0 + 0.5) / 5.0;
+    c.rgb = mix(c.rgb, mix(uAirA, uAirB, smoothstep(0.3, 1.0, air)), min(air, 0.86));
+    c.rgb *= c.rgb; // light adds up, not its square root
+    for (int k = 0; k < 5; k++) if (key[k] == r || key[k] < 0 || k == 4) { key[k] = r; n[k] += w; sum[k] += w * c; break; }
   }
-  vec3 c = texelFetch(uLut, ivec2(int(g.g * 8.0 + 0.5), int(g.r * 255.0 + 0.5)), 0).rgb;
-  c = mix(c, mix(uAirA, uAirB, smoothstep(0.3, 1.0, g.a)), min(g.a, 0.86));
-  o = vec4(c, g.b);
+  vec4 c = vec4(0.0); float all = 0.0;
+  for (int k = 0; k < 5; k++) if (n[k] > 0.0) { float s = pow(n[k], 0.5); c += sum[k] * s; all += n[k] * s; }
+  c /= all;
+  o = vec4(sqrt(c.rgb), c.a);
 }`;
 export const BRIGHT_FS = `in vec2 v; out vec4 o; uniform sampler2D uG; void main(){ vec4 c = texture(uG, v); o = vec4(c.rgb * c.a, 1.0); }`;
 export const BLUR_FS = `

@@ -290,7 +290,7 @@ export default {
       108,
       1.8,
       'Hacker buses',
-      'I plan the buses that bring people in.',
+      'I planned the buses that brought people in.',
     );
 
     // ---- Where the food is ----
@@ -336,7 +336,7 @@ export default {
       food.lon + 5,
       1.3,
       'Food, all weekend',
-      'I plan the catering, for everybody, until it is over.',
+      'I planned the catering, for everybody, until it was over.',
     );
 
     // ---- The people who run it: the one tower with its lights on all the way up ----
@@ -364,7 +364,7 @@ export default {
       head.lon,
       2.4,
       'Hackathons @ Berkeley',
-      'The student team that runs it. I am their logistics director.',
+      'The student team that runs it. I am its logistics director for 2026, and its logistics lead for 2027.',
     );
 
     // ---- The docks ----
@@ -397,7 +397,7 @@ export default {
       dock.lon + 5,
       1.6,
       'My part',
-      'If the food arrives and the buses show up, my part went well.',
+      'If the food arrived and the buses showed up, my part went well.',
     );
 
     // ---- What is awake: traffic, buses, a ship over the roofs, sails ----

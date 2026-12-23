@@ -81,12 +81,11 @@ export function dropTarget(gl, t) {
   if (t.depth) gl.deleteTexture(t.depth);
 }
 
-/** Upload a Mesh (mesh.js). Attributes: 0 position, 1 normal, 2 material, tone, glow, sway. */
-export function upload(gl, mesh) {
+/** Upload what Mesh.pack() gives (mesh.js). Attributes: 0 position, 1 normal, 2 material, tone, glow, sway. */
+export function upload(gl, d) {
   const vao = gl.createVertexArray(),
     b = gl.createBuffer(),
-    e = gl.createBuffer(),
-    d = mesh.pack();
+    e = gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, b);
   gl.bufferData(gl.ARRAY_BUFFER, d.vertices, gl.STATIC_DRAW);

@@ -237,9 +237,9 @@ ol {
   translate: 0 -50%;
   width: clamp(280px, 69vw - 43vh - 100px, min(470px, 40vw)); /* clear of the planet */
   transition:
-    opacity 0.35s,
-    translate 0.6s var(--out),
-    visibility 0s 0.35s;
+    opacity 0.2s,
+    translate 0.35s var(--out),
+    visibility 0s 0.2s;
   opacity: 0;
   visibility: hidden;
 }
@@ -297,6 +297,11 @@ html:not([data-view='home'], [data-view='plain']) #title {
     0 -2px 0 var(--s0),
     2px 0 0 var(--s0),
     -2px 0 0 var(--s0);
+}
+.name[data-on],
+.pin[data-on],
+#tip {
+  will-change: translate; /* they follow what moves, between pixels too */
 }
 .name[data-on] {
   opacity: 1;
@@ -374,7 +379,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
     linear-gradient(var(--gold) 0 0) 6px 3px / 6px 12px no-repeat,
     linear-gradient(var(--gold) 0 0) 3px 6px / 12px 6px no-repeat,
     #0b0d24;
-  animation: pulse 2.4s steps(2, jump-none) infinite;
+  animation: pulse 2.4s ease-in-out infinite;
 }
 @keyframes pulse {
   0%,
@@ -521,6 +526,16 @@ html:not([data-view='home'], [data-view='plain']) #title {
   }
 }
 
+#rate {
+  position: fixed;
+  z-index: 4;
+  left: 12px;
+  bottom: 12px;
+  padding: 5px 10px;
+  background: var(--s0);
+  font-size: 19px;
+}
+
 /* ---- the text of a world ---- */
 #panel,
 #list {
@@ -530,9 +545,9 @@ html:not([data-view='home'], [data-view='plain']) #title {
   visibility: hidden;
   opacity: 0;
   transition:
-    translate 0.42s var(--out),
-    opacity 0.2s,
-    visibility 0s 0.42s;
+    translate 0.3s var(--out),
+    opacity 0.15s,
+    visibility 0s 0.3s;
 }
 #panel {
   right: 20px;

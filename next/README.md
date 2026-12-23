@@ -43,9 +43,21 @@ face`, with `push at turn scale pop` round them. Faces are one-sided and counter
 - **It belongs to its space.** Two or three main materials per world, muted, near the colours of its system;
   one small accent. Shadows and nights do the rest, so leave dark things dark.
 - **Every world moves**: besides turning, a few small things live on it.
-- **Clean, never noisy.** Each pixel on screen is one flat tone, chosen by a vote of the samples under it; there is
-  no dither. Ground is softened when it is painted (`calm`, bake.js), so a stripe needs to be at least 1.6 degrees
+- **Clean, never noisy.** Every sample is one flat tone, and a pixel on screen is the mix of the 16 under it: flat
+  inside a shape, a blend where an edge crosses. So things slide through the pixels as they move. Never let one
+  sample win the whole pixel: whole pixels then flip as a world turns, which reads as static and as a low frame
+  rate. There is no dither. Ground is softened when it is painted (`calm`, bake.js), so a stripe needs to be at least 1.6 degrees
   wide and a patch 3 degrees. Prefer a few large shapes with a clear edge to many small ones; leave quiet ground.
 - **Landmarks can be read.** A pixel is about R/110 when a planet fills the screen. The main parts of a landmark
   are 4 pixels or more, walls and poles at least 1.5 (0.12 units), windows 2. Say it with silhouette and one colour.
   `scene.js` already makes everything a third bigger and strews less than half of what `count` asks for.
+
+## Motion
+
+- **A hand is answered at once.** A drag moves what is under the pointer by as much as the pointer moved
+  (`App.drag`), and a throw coasts. Springs (`follow`, camera.js) are for journeys only, never between a hand and
+  the picture.
+- **Nothing snaps to whole pixels**: not stars, not orbit dots, not names. Everything has a place between them.
+- **Nothing on the page waits for painting.** Workers paint the worlds (`painter.js`); one finished world goes up
+  at a time. Without workers it happens on the page, 3 ms a frame.
+- **P** shows how many pictures a second the screen really gets, and the longest wait for one.

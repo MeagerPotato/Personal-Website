@@ -118,16 +118,16 @@ export class Ship {
     if (by.aim != null) {
       let d = by.aim - this.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      turn = clamp(d * 2.6, -1, 1);
+      turn = clamp(d * 3.4, -1, 1);
     }
-    this.heading += turn * 2.1 * dt * (0.55 + 0.45 * clamp(this.speed / 24));
-    this.bank += (-turn * 0.62 - this.bank) * ease(5, dt);
+    this.heading += turn * 2.5 * dt * (0.7 + 0.3 * clamp(this.speed / 24));
+    this.bank += (-turn * 0.62 - this.bank) * ease(8, dt);
     this.pitch += (0 - this.pitch) * ease(4, dt);
     const top = by.boost ? BOOST : TOP,
       f = this.fwd,
       along = this.vel[0] * f[0] + this.vel[2] * f[2];
     const want = by.brake ? 0 : by.thrust * top,
-      rate = by.brake ? 2.6 : want > along ? 1.5 : 0.55;
+      rate = by.brake ? 3.4 : want > along ? 2.6 : 0.8;
     const v = along + (want - along) * ease(rate, dt);
     // What slides sideways dies out, so that it goes where it points, with a little drift.
     const side = [this.vel[0] - f[0] * along, 0, this.vel[2] - f[2] * along].map(
@@ -154,7 +154,7 @@ export class Ship {
   go(id, goal, t) {
     const g = goal(t),
       far = len(sub(g.mid, this.pos)),
-      long = clamp(1.5 + far / 230, 1.7, 3.9);
+      long = clamp(1.05 + far / 330, 1.25, 2.7);
     const from = this.pos.slice(),
       out = norm([from[0] - g.mid[0], 0, from[2] - g.mid[2]]);
     // Come in along the ring, on the side we arrive from.
@@ -200,9 +200,9 @@ export class Ship {
     const w = smooth(0, 0.25, s) * smooth(1, 0.75, s);
     for (const b of solid) {
       const d = sub(p, b.p),
-        l = len(d) || 1,
-        near = b.r * 1.5;
-      if (b.id !== k.id && l < near) p = mad(p, d, ((b.r + ((near - b.r) * l) / near) / l - 1) * w);
+        l = len(d) || 1;
+      // From two radii out it bends away, ever more, and never comes closer than one.
+      if (b.id !== k.id && l < b.r * 2) p = mad(p, d, ((b.r + (l * l) / (4 * b.r)) / l - 1) * w);
     }
     this.pos = p;
     this.steer(was, dt);

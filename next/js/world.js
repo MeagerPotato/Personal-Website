@@ -1,5 +1,4 @@
 // One world on the graphics card: its painted ball, its scenery, and how it turns.
-import { bake, small } from './bake.js';
 import { Scene } from './scene.js';
 import {
   RAD,
@@ -35,28 +34,22 @@ export class World {
     ];
     this.ready = false;
   }
-  /** Paint and build, a slice at a time. */
-  *load(r, W = 512) {
-    const rec = this.recipe,
-      S = new Scene(rec);
-    if (rec.build) {
-      rec.build(S);
-      yield* S.work();
-    }
-    if (rec.surface) {
-      const map = yield* bake(rec, W, W / 2, rec.cloud ? S.spots : []);
+  /** Onto the graphics card: `done` is what paint.js made of the recipe. */
+  take(r, { map, far, scenery, movers }) {
+    const S = new Scene(this.recipe);
+    if (this.recipe.build) this.recipe.build(S); // where its landmarks are and how things move
+    if (map) {
       this.tex = {
         a: r.image(map.W, map.H, map.a, { repeat: true }),
-        b: r.image(map.W, map.H, map.b, { repeat: true }),
+        b: r.image(map.W, map.H, map.b, { repeat: true, linear: true }),
       };
-      const s = small(map);
-      this.far = { a: r.image(s.W, s.H, s.a, { repeat: true }), b: r.level };
-      yield 1;
+      this.far = { a: r.image(far.W, far.H, far.a, { repeat: true }), b: r.level };
     }
     this.spots = S.spots;
-    this.scenery = S.mesh.i.length ? r.upload(S.mesh) : null;
-    this.movers = S.movers.map((m) => ({ ...m, mesh: r.upload(m.mesh) }));
+    this.scenery = scenery && r.upload(scenery);
+    this.movers = S.movers.map((m, i) => ({ ...m, mesh: r.upload(movers[i]) }));
     this.ready = true;
+    return this;
   }
   /** Where it is turned to at time t: a tilted axis that itself goes slowly round, like a top's. */
   turn(t) {
@@ -77,7 +70,7 @@ export class World {
    * and `pitch`; null lets go of it again. Returns which way is up there.
    */
   show(spot, yaw, pitch, dt, high = 34 * RAD) {
-    this.grip = clamp((this.grip || 0) + (spot ? dt : -dt) / 0.95);
+    this.grip = clamp((this.grip || 0) + (spot ? dt : -dt) / 0.7);
     this.held = smooth(0, 1, this.grip);
     if (!spot) return null;
     const c = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
@@ -89,7 +82,7 @@ export class World {
     const goal = quat(
       [0, 1, 2].map((i) => [0, 1, 2].map((r) => x[r] * l[0][i] + y[r] * l[1][i] + z[r] * l[2][i])),
     );
-    this.hand = this.held < 0.03 ? goal : slerp(this.hand, goal, ease(4.5, dt));
+    this.hand = this.held < 0.03 ? goal : slerp(this.hand, goal, ease(6, dt));
     return y;
   }
   /** How much further to turn so that place n faces `yaw` at time t. */

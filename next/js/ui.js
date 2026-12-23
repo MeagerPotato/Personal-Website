@@ -248,9 +248,9 @@ export class UI {
       line = 22;
     }
     x = clamp(x, x0 + 12, Math.max(x0 + 12, x1 - tw - 12));
-    this.tip.style.translate = `${Math.round(x)}px ${Math.round(Math.max(y, 64))}px`;
+    this.tip.style.translate = `${x}px ${Math.max(y, 64)}px`;
     this.tip.style.setProperty('--line', line + 'px');
-    this.tip.style.setProperty('--at', Math.round(clamp(pin.x - x, 14, tw - 14)) + 'px');
+    this.tip.style.setProperty('--at', clamp(pin.x - x, 14, tw - 14) + 'px');
   }
   /** In flight: the systems that are out of the window, by name, on the side where they are. */
   compass(app, flying) {
@@ -347,7 +347,7 @@ export class UI {
         const all = map ? 8 : flying ? 2 : 1,
           must = map && (l.b.kind === 'sun' || l.b.kind === 'planet') ? 8 : 0;
         for (; k < all + must && !on; k++) {
-          [x, y] = tries[(k + (l.side || 0)) % Math.max(all, 1)].map(Math.round);
+          [x, y] = tries[(k + (l.side || 0)) % Math.max(all, 1)];
           box = [x - l.w / 2 - 3, y - 1, x + l.w / 2 + 3, y + l.h + 1];
           on =
             box[0] > x0 &&
@@ -369,7 +369,7 @@ export class UI {
         }
         if (on) l.side = (k - 1 + (l.side || 0)) % all;
         if (!on && hot) {
-          [x, y] = tries[0].map(Math.round);
+          [x, y] = tries[0];
           box = [x, y, x, y];
           on = x - l.w / 2 > x0 && x + l.w / 2 < x1;
         }
@@ -395,8 +395,8 @@ export class UI {
           n = norm(sub(q, w.pos)),
           v = norm(sub(app.cam.eye, q)),
           s = project(app.r.vp, q);
-        const x = Math.round(s.x * W),
-          y = Math.round(s.y * H);
+        const x = s.x * W,
+          y = s.y * H;
         const on =
           (dot(n, v) > 0.18 || !!w.recipe.station) &&
           (!app.focus || app.focus === p.s) &&

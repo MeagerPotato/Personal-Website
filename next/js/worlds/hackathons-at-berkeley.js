@@ -230,7 +230,7 @@ export default {
       1,
       1.9,
       'Hackathons @ Berkeley',
-      'The student team that runs Cal Hacks. I am its logistics director.',
+      'The student team that runs Cal Hacks. I am its logistics director for 2026, and its logistics lead for 2027.',
     );
 
     // ---- Catering: two ovens, long tables, and somebody always queueing ----

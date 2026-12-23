@@ -1,4 +1,4 @@
-// Draws one frame: space, stars, suns, worlds, ships, then the pass that turns tones into colours.
+// Draws one frame: space, stars, suns, worlds, ships, then the pass that turns samples into pixels.
 import { program, texture, target, dropTarget, upload, FULLSCREEN } from './gl.js';
 import * as S from './shaders.js';
 import { ROWS, TONES, M, SPACE_NAMES, table } from './palette.js';
@@ -30,9 +30,10 @@ export class Renderer {
       gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
     );
     const C = S.COMMON,
-      L = C + S.LIGHT;
+      L = C + S.LIGHT,
+      I = C + S.INK;
     this.p = {
-      space: program(gl, FULLSCREEN, C + S.SPACE_FS),
+      space: program(gl, FULLSCREEN, I + S.SPACE_FS),
       ball: program(gl, S.BALL_VS, L + S.BALL_FS),
       cloud: program(gl, S.BALL_VS, L + S.CLOUD_FS),
       model: program(gl, S.MODEL_VS, L + S.MODEL_FS),
@@ -42,9 +43,9 @@ export class Renderer {
       corona: program(gl, S.AIR_VS, S.CORONA_FS),
       sun: program(gl, S.BALL_VS, C + S.SUN_FS),
       dot: program(gl, S.DOT_VS, C + S.DOT_FS),
-      streak: program(gl, S.STREAK_VS, C + S.STREAK_FS),
-      vote: program(gl, FULLSCREEN, C + S.VOTE_FS),
-      ink: program(gl, FULLSCREEN, C + S.INK_FS),
+      star: program(gl, S.DOT_VS, I + S.STAR_FS),
+      streak: program(gl, S.STREAK_VS, I + S.STREAK_FS),
+      mix: program(gl, FULLSCREEN, I + S.MIX_FS),
       bright: program(gl, FULLSCREEN, S.BRIGHT_FS),
       blur: program(gl, FULLSCREEN, S.BLUR_FS),
       show: program(gl, FULLSCREEN, S.SHOW_FS),
@@ -57,6 +58,10 @@ export class Renderer {
     this.level = texture(gl, 1, 1, new Uint8Array([128, 128, 64, 0]));
     this.clouds = this.cloudMap();
     this.shadowMap = target(gl, 1024, 1024, { depth: true, color: false });
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowMap.depth);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this.wake = null;
     if (this.float) {
       this.wake = [0, 1].map(() => target(gl, 160, 160, { format: 'RGBA16F', linear: true }));
@@ -143,8 +148,8 @@ export class Renderer {
     return texture(this.gl, W, H, d, { format: 'R8', linear: true, repeat: true });
   }
 
-  /** `cell` is how many real pixels one of ours covers; `fine`, how many samples a side vote for it. */
-  resize(cssW, cssH, dpr, cell, fine = 3) {
+  /** `cell` is how many real pixels one of ours covers; `fine`, how many samples a side it is mixed from. */
+  resize(cssW, cssH, dpr, cell, fine = 4) {
     const gl = this.gl,
       w = Math.ceil((cssW * dpr) / cell),
       h = Math.ceil((cssH * dpr) / cell);
@@ -158,10 +163,9 @@ export class Renderer {
     this.h = h;
     this.canvas.width = w;
     this.canvas.height = h;
-    for (const t of [this.g, this.sky, this.v, this.c, ...(this.bloom || [])]) dropTarget(gl, t);
+    for (const t of [this.g, this.sky, this.c, ...(this.bloom || [])]) dropTarget(gl, t);
     this.g = target(gl, w * fine, h * fine, { depth: true });
     this.sky = target(gl, w, h);
-    this.v = target(gl, w, h);
     this.c = target(gl, w, h);
     this.bloom = [2, 2, 4, 4, 8, 8].map((k) =>
       target(gl, Math.max(1, (w / k) | 0), Math.max(1, (h / k) | 0), { linear: true }),
@@ -326,12 +330,14 @@ export class Renderer {
       this.wakeSize,
       this.wakeSize,
     );
+    this.bind(5, this.lut, u.uLut);
     this.full(this.sky);
-    this.backdrop = true; // stars go straight onto it
+    gl.enable(gl.BLEND); // stars go straight onto it
+    gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE); // light on light
     if (stars) this.points(stars, 700);
-    this.backdrop = false;
     if (streaks) {
       const l = this.use(this.p.streak);
+      this.bind(5, this.lut, l.uLut);
       gl.uniformMatrix4fv(l.uVP, false, this.vp);
       gl.uniform3fv(l.uEye, this.eye);
       gl.uniform3fv(l.uPull, pull);
@@ -339,6 +345,7 @@ export class Renderer {
       gl.bindVertexArray(streaks.vao);
       gl.drawArrays(gl.LINES, 0, streaks.n);
     }
+    gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.g.fbo);
     gl.viewport(0, 0, this.g.w, this.g.h);
     gl.enable(gl.DEPTH_TEST);
@@ -495,24 +502,25 @@ export class Renderer {
   points(d, tile = 0) {
     if (!d.n) return;
     const gl = this.gl,
-      u = this.use(this.p.dot);
+      u = this.use(tile ? this.p.star : this.p.dot);
+    if (tile) this.bind(5, this.lut, u.uLut);
     gl.uniformMatrix4fv(u.uVP, false, this.vp);
     gl.uniform3fv(u.uEye, this.eye);
     gl.uniform1f(u.uTile, tile);
     gl.uniform1f(u.uTime, this.time);
-    gl.uniform1f(u.uFine, this.backdrop ? 1 : this.fine);
+    gl.uniform1f(u.uFine, this.fine);
     gl.uniform2f(u.uRes, this.w, this.h);
     gl.bindVertexArray(d.vao);
     gl.drawArrays(gl.POINTS, 0, d.n);
   }
 
-  /** Tones to colours, glow, and out. */
+  /** Samples to pixels, glow, and out. */
   end() {
     const gl = this.gl;
     this.shadowOn = false;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    let u = this.use(this.p.vote);
+    let u = this.use(this.p.mix);
     this.bind(0, this.g.tex, u.uG);
     this.bind(1, this.g.depth, u.uZ);
     this.bind(2, this.sky.tex, u.uSky);
@@ -520,11 +528,7 @@ export class Renderer {
     gl.uniform1i(u.uFine, this.fine);
     gl.uniform1f(u.uNear, NEAR);
     gl.uniform1f(u.uFar, FAR);
-    this.full(this.v);
-    u = this.use(this.p.ink);
-    this.bind(0, this.v.tex, u.uG);
-    this.bind(2, this.lut, u.uLut);
-    gl.uniform2f(u.uRes, this.w, this.h);
+    this.bind(5, this.lut, u.uLut);
     gl.uniform3fv(u.uAirA, this.air[0]);
     gl.uniform3fv(u.uAirB, this.air[1]);
     this.full(this.c);
@@ -556,8 +560,8 @@ export class Renderer {
     gl.uniform3f(u.uFadeTo, 0.043, 0.051, 0.141);
     this.full(null);
   }
-  upload(mesh) {
-    return upload(this.gl, mesh);
+  upload(pack) {
+    return upload(this.gl, pack);
   }
   /** A ball all in one material. */
   tint(row) {

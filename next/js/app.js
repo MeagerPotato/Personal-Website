@@ -2,6 +2,7 @@
 // happens on screen follows from that.
 import { Renderer, FOV } from './render.js';
 import { World } from './world.js';
+import { paint, recipeOf } from './paint.js';
 import { stars, streaks } from './stars.js';
 import { Mesh } from './mesh.js';
 import { M } from './palette.js';
@@ -37,6 +38,7 @@ import {
   cross,
   compose,
   project,
+  ease,
 } from './math.js';
 
 const tan = Math.tan(FOV / 2),
@@ -59,6 +61,7 @@ class App {
     this.worlds = {};
     this.queue = [];
     for (const b of BODIES) if (b.kind !== 'sun') this.queue.push(b);
+    this.hire();
     this.stars = stars(this.r);
     this.streaks = streaks(this.r, this.stars);
     this.cam = new Camera();
@@ -67,7 +70,8 @@ class App {
     this.view = 'home';
     this.keys = new Set();
     this.hold = null;
-    this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 };
+    this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 }; // what a hand has done to the view
+    this.spin = null; // and how it keeps going after a throw
     this.focus = null;
     this.day = { x: 0, v: 0 };
     this.fast = { x: 0, v: 0 };
@@ -87,7 +91,7 @@ class App {
       make = (f) => {
         const m = new Mesh();
         f(m);
-        return r.upload(m);
+        return r.upload(m.pack());
       };
     this.hull = make(hull);
     this.flame = make(flame);
@@ -97,7 +101,7 @@ class App {
     this.puffs = [];
   }
 
-  // ---- worlds, painted a little at a time ----
+  // ---- worlds: painted by workers, or without those, here, a little at a time ----
   world(b) {
     return this.worlds[b.id];
   }
@@ -106,35 +110,90 @@ class App {
     const i = this.queue.findIndex((b) => b.id === id);
     if (i > 0) this.queue.unshift(...this.queue.splice(i, 1));
   }
+  hire() {
+    this.painters = [];
+    this.painted = [];
+    if (window.still) return; // a clock stepped by hand waits for nobody
+    try {
+      for (let i = navigator.hardwareConcurrency > 4 ? 2 : 1; i > 0; i--) {
+        const p = new Worker(new URL('./painter.js', import.meta.url), { type: 'module' });
+        p.onmessage = ({ data }) => {
+          const b = p.at;
+          p.at = null;
+          if (data.done) this.painted.push([b, data.done]);
+          else this.missed(b, data.failed);
+        };
+        // No workers here after all: what this one had goes back in front of the others.
+        p.onerror = () => {
+          this.painters = this.painters.filter((q) => q !== p);
+          if (p.at) this.queue.unshift(p.at);
+          p.terminate();
+        };
+        this.painters.push(p);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  /** The connection dropped: the others first, then this one again. */
+  missed(b, e) {
+    b.missed = (b.missed || 0) + 1;
+    if (b.missed < 6) this.queue.push(b);
+    this.rest = performance.now() + 1500 * b.missed;
+    console.warn(e);
+  }
+  /** Is there still something to paint? */
+  get painting() {
+    return !!(
+      this.queue.length ||
+      this.job ||
+      this.painted.length ||
+      this.painters.some((p) => p.at)
+    );
+  }
+  /** One world on its way: hand it out, or paint for `ms` right here, or put a finished one up. */
   async build(ms) {
-    if (this.busy || performance.now() < this.rest) return;
+    if (this.busy) return;
+    if (this.painted.length) return this.put(...this.painted.shift());
+    if (this.painters.length) {
+      const p = this.painters.find((q) => !q.at);
+      if (!p || !this.queue.length || performance.now() < this.rest) return;
+      p.at = this.queue.shift();
+      p.postMessage({ id: p.at.id, file: p.at.world || p.at.id, again: againOf(p.at) });
+      return;
+    }
     if (!this.job) {
+      if (!this.queue.length || performance.now() < this.rest) return;
       const b = this.queue.shift();
-      if (!b) return;
       this.busy = true;
       try {
-        const again = b.missed ? '?' + b.missed : '', // a browser remembers a module that failed
-          w = new World((await import(`./worlds/${b.world || b.id}.js${again}`)).default);
-        w.phase = b.seed;
-        this.job = { b, w, run: w.load(this.r) };
+        this.job = { b, run: paint(await recipeOf(b.world || b.id, againOf(b))) };
       } catch (e) {
-        // The connection dropped: the others first, then this one again.
-        b.missed = (b.missed || 0) + 1;
-        if (b.missed < 6) this.queue.push(b);
-        this.rest = performance.now() + 1500 * b.missed;
-        console.warn(e);
+        this.missed(b, e);
       }
       this.busy = false;
       if (!this.job) return;
     }
     const until = performance.now() + ms;
     while (performance.now() < until) {
-      if (!this.job.run.next().done) continue;
-      this.worlds[this.job.b.id] = this.job.w;
-      if (this.job.b.id === this.id) this.ui.marks(this.job.w.spots);
+      const step = this.job.run.next();
+      if (!step.done) continue;
+      const { b } = this.job;
       this.job = null;
-      return;
+      return this.put(b, step.value);
     }
+  }
+  async put(b, done) {
+    this.busy = true;
+    try {
+      const w = new World(await recipeOf(b.world || b.id, againOf(b)));
+      w.phase = b.seed;
+      this.worlds[b.id] = w.take(this.r, done);
+      if (b.id === this.id) this.ui.marks(w.spots);
+    } catch (e) {
+      this.missed(b, e);
+    }
+    this.busy = false;
   }
 
   // ---- where we are ----
@@ -169,7 +228,7 @@ class App {
     const id = view === 'at' ? name : null,
       was = this.view;
     this.focus = this.hold = this.hot = null;
-    this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 };
+    this.reset();
     this.view = view;
     this.id = id;
     if (id) this.want(id);
@@ -195,6 +254,12 @@ class App {
     this.ui.open(view, id, this.far);
     const w = id && this.worlds[id];
     if (w) this.ui.marks(w.spots);
+  }
+  /** The view back as it was before anyone turned it. */
+  reset() {
+    this.cam.release();
+    this.turn = { yaw: 0, pitch: 0, zoom: 1, x: 0, z: 0 };
+    this.spin = null;
   }
   go(name) {
     if (location.hash.slice(1) === name) this.route();
@@ -235,7 +300,7 @@ class App {
     this.t += dt * slow;
     const t = this.t,
       ship = this.ship;
-    follow(this.map, this.view === 'map' ? 1 : 0, this.calm ? 0.05 : 0.7, dt);
+    follow(this.map, this.view === 'map' ? 1 : 0, this.calm ? 0.05 : 0.5, dt);
     let done = 1;
     if (ship.trip) done = ship.follow(t, dt, wallsAt(t));
     else if (ship.ring) ship.circle(t, dt * slow);
@@ -246,7 +311,7 @@ class App {
       0.35,
       dt,
     );
-    if (this.far && done >= 0.8) this.arrive();
+    if (this.far && done >= 0.66) this.arrive();
     this.greet(dt, !ship.trip && !this.seen);
     this.look(dt, done);
     this.smoke(dt);
@@ -339,17 +404,17 @@ class App {
     return yaw + this.aside.off;
   }
   look(dt, done) {
-    const { ship, turn, cam, H } = this,
+    const { ship, cam, H } = this,
       k = this.room(),
       open = this.room(true),
       fit = (R, r) => (R * (H / 2)) / (tan * r);
     const dock = (b) => {
       const p = placeOf(b, this.t),
-        pitch = (b.kind === 'station' ? 27 : 15) * RAD + turn.pitch,
-        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.5 : 1), k.r) * turn.zoom,
+        pitch = (b.kind === 'station' ? 27 : 15) * RAD,
+        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.5 : 1), k.r),
         f = this.focus,
         w = this.worlds[b.id];
-      const yaw = this.clear(b, p, d, viewYaw(b, this.t), pitch) + turn.yaw,
+      const yaw = this.clear(b, p, d, viewYaw(b, this.t), pitch),
         up =
           w && w.show(f, yaw, pitch, this.calm ? 9 : dt, b.kind === 'station' ? 1.05 : undefined);
       if (up) {
@@ -357,7 +422,7 @@ class App {
         const tall = clamp(f.h * 0.62, b.R * 0.2, b.R * 0.34);
         return {
           at: mad(p, up, b.R * (w.recipe.surface ? 1.01 : 0.9) + f.h * 0.4),
-          dist: fit(tall, k.r * 0.66) * turn.zoom,
+          dist: fit(tall, k.r * 0.66),
           yaw,
           pitch,
           fov: FOV,
@@ -375,21 +440,21 @@ class App {
     };
     const chase = () => ({
       // Low behind the ship, and the ship low in the window: what we fly towards stands over it.
-      at: add3(ship.pos, mulS(ship.vel, 0.135), 1.2, mulS(ship.fwd, 6)),
+      at: add3(ship.pos, mulS(ship.vel, 0.085), 1.2, mulS(ship.fwd, 6)),
       dist: (this.wide ? 28 : 36) + clamp(ship.speed / 200) * 12,
       yaw: ship.heading + Math.PI,
       pitch: 9.5 * RAD,
       fov: FOV + 0.28 * this.fast.x,
       shift: [this.shiftTo(open)[0], this.shiftTo(open)[1] - (this.wide ? 0.34 : 0.2)],
-      quick: 0.16,
-      swing: 0.3,
+      quick: 0.1,
+      swing: 0.22,
     });
     let to,
-      time = 0.8;
+      time = 0.55;
     if (this.view === 'map') {
-      const d = Math.max(fit(388, k.w * 0.49), fit(318, k.h * 0.49)) * turn.zoom;
+      const d = Math.max(fit(388, k.w * 0.49), fit(318, k.h * 0.49));
       to = {
-        at: [10 + turn.x, 0, -18 + turn.z],
+        at: [10, 0, -18],
         dist: d,
         yaw: 0,
         pitch: 57 * RAD,
@@ -409,16 +474,17 @@ class App {
         pitch: lerp(c.pitch, d.pitch, k),
         fov: lerp(c.fov, d.fov, k),
         shift: mix(c.shift, d.shift, k),
-        quick: 0.16,
-        swing: 0.45,
+        quick: 0.1,
+        swing: 0.32,
       };
-      time = 0.5;
+      time = 0.36;
     } else if (this.view === 'fly') {
       to = chase();
-      time = 0.5;
+      time = 0.4;
     } else to = dock(BODY[this.id || 'about']);
-    if (this.view === 'home' && !ship.trip) to.pitch = 13 * RAD + turn.pitch;
-    cam.step(to, this.calm ? 0.02 : this.focus ? 1 : time, dt, this.cut || this.calm);
+    if (this.view === 'home' && !ship.trip) to.pitch = 13 * RAD;
+    this.coast(dt);
+    cam.step(to, this.calm ? 0.02 : this.focus ? 0.75 : time, dt, this.cut || this.calm);
     if (this.cut && !this.calm && !this.shown) {
       cam.s.dist.x += 0.55;
       cam.s.yaw.x -= 0.5;
@@ -428,6 +494,58 @@ class App {
     for (const id in this.worlds)
       if (id !== (this.id || 'about')) this.worlds[id].show(null, 0, 0, dt);
     follow(this.day, this.focus ? 1 : 0, this.calm ? 0.05 : 0.45, dt);
+  }
+  /** A globe that was thrown turns on for a moment. */
+  coast(dt) {
+    const { turn, spin } = this;
+    if (spin && spin.free) {
+      for (const k in spin.v) turn[k] += spin.v[k] * dt;
+      this.within();
+      const slow = Math.exp(-3.4 * dt);
+      for (const k in spin.v) spin.v[k] *= slow;
+      if ((spin.left -= dt) < 0) this.spin = null;
+    }
+    this.cam.held(turn, dt, this.calm || this.cut);
+  }
+  within() {
+    const { turn } = this;
+    turn.pitch = clamp(turn.pitch, -1.1, 1.05);
+    turn.x = clamp(turn.x, -420, 420);
+    turn.z = clamp(turn.z, -420, 420);
+  }
+  /** Turn or slide the view by a drag of dx, dy: what is under the pointer stays under it. */
+  drag(dx, dy, ms) {
+    const { turn, cam } = this,
+      by = {};
+    if (this.view === 'map') {
+      const k = (2 * tan * cam.dist) / this.H;
+      by.x = -dx * k;
+      by.z = -dy * k * 1.2;
+    } else {
+      const e = this.seen && this.seen.find((s) => s.b.id === (this.id || 'about')),
+        k = this.focus ? 0.005 : clamp(1 / (e ? e.px : 300), 0.0022, 0.009);
+      by.yaw = -dx * k;
+      by.pitch = dy * k;
+    }
+    const s = (this.spin ||= { v: {} }),
+      now = ease(26, ms / 1000);
+    s.free = false;
+    s.at = performance.now();
+    for (const k in by) {
+      turn[k] += by[k];
+      s.v[k] = lerp(s.v[k] || 0, (by[k] / Math.max(ms, 4)) * 1000, now);
+    }
+    this.within();
+  }
+  /** Let go of it. */
+  throw() {
+    const s = this.spin;
+    if (!s) return;
+    if (this.calm || performance.now() - s.at > 60) this.spin = null;
+    else {
+      s.free = true;
+      s.left = 1.6;
+    }
   }
   smoke(dt) {
     const { ship, puffs } = this,
@@ -650,7 +768,7 @@ class App {
         e = by[b.id];
       if (c.d > 420 && map < 0.05) continue;
       const r = Math.hypot(e.p[0] - c.p[0], e.p[2] - c.p[2]),
-        N = Math.round(clamp(r * (map > 0.5 ? 0.9 : 1.3), 24, 150)),
+        N = Math.round(clamp(r * (map > 0.5 ? 0.9 : 0.6), 20, 150)),
         row = M['space_' + b.space],
         tone = lerp(3.6, 5, map);
       const a0 = Math.atan2(e.p[0] - c.p[0], e.p[2] - c.p[2]),
@@ -724,7 +842,8 @@ class App {
   input() {
     const c = this.canvas,
       at = new Map();
-    let moved = 0,
+    let last = 0,
+      moved = 0,
       gap = 0,
       pressed = null;
     on(c, 'pointerdown', (e) => {
@@ -733,6 +852,8 @@ class App {
       at.set(e.pointerId, [e.clientX, e.clientY]);
       moved = 0;
       gap = 0;
+      last = e.timeStamp;
+      this.spin = null; // caught
       pressed = this.pick(e.clientX, e.clientY);
       if (this.view === 'fly' && !pressed)
         this.hold = { x: e.clientX, y: e.clientY, two: at.size > 1 };
@@ -764,14 +885,8 @@ class App {
         gap = g;
         return;
       }
-      if (this.view === 'map') {
-        const k = (2 * tan * this.cam.dist) / this.H;
-        this.turn.x = clamp(this.turn.x - dx * k, -420, 420);
-        this.turn.z = clamp(this.turn.z - dy * k * 1.2, -420, 420);
-      } else {
-        this.turn.yaw -= dx * 0.006;
-        this.turn.pitch = clamp(this.turn.pitch + dy * 0.005, -1.1, 1.05);
-      }
+      this.drag(dx, dy, e.timeStamp - last);
+      last = e.timeStamp;
     });
     const up = (e) => {
       if (!at.delete(e.pointerId)) return;
@@ -781,8 +896,10 @@ class App {
         else if (this.far) this.arrive();
         else if (this.focus) this.see(null);
       }
-      if (!at.size) this.hold = null;
-      else if (this.hold) {
+      if (!at.size) {
+        this.hold = null;
+        this.throw();
+      } else if (this.hold) {
         const [x, y] = at.values().next().value; // the finger that is still there
         this.hold = { x, y, two: at.size > 1 };
       }
@@ -860,16 +977,41 @@ class App {
   see(id) {
     const w = this.worlds[this.id];
     this.focus = (id && w && w.spots.find((s) => s.id === id)) || null;
-    this.turn.yaw = this.turn.pitch = 0;
-    this.turn.zoom = 1;
+    this.reset();
     this.ui.saw(this.focus);
   }
 }
+/** A browser remembers a module that failed: ask for it by another name. */
+const againOf = (b) => (b.missed ? '?' + b.missed : '');
 const add3 = (a, b, y = 0, c = [0, 0, 0]) => [
   a[0] + b[0] + c[0],
   a[1] + b[1] + c[1] + y,
   a[2] + b[2] + c[2],
 ];
+
+/** P shows how many pictures a second the screen really gets, and the longest wait for one. */
+function meter() {
+  const el = document.createElement('output');
+  el.id = 'rate';
+  el.hidden = true;
+  document.body.append(el);
+  on(window, 'keydown', (e) => {
+    if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+      el.hidden = !el.hidden;
+  });
+  let n = 0,
+    sum = 0,
+    worst = 0;
+  return (ms) => {
+    n++;
+    sum += ms;
+    worst = Math.max(worst, ms);
+    if (sum < 500) return;
+    if (!el.hidden)
+      el.textContent = `${Math.round((n * 1000) / sum)} a second, longest wait ${Math.round(worst)} ms`;
+    n = sum = worst = 0;
+  };
+}
 
 async function start() {
   // The words first: a shader takes a moment to compile, a heading does not.
@@ -881,8 +1023,11 @@ async function start() {
   let app;
   try {
     app = new App();
-    await app.build(1e4); // home first, whole
-    while (app.job || app.busy) await app.build(1e4);
+    const first = BODY[app.id || 'about']; // where we are, whole; the rest while we fly
+    while (!app.worlds[first.id] && !first.missed) {
+      await app.build(1e4);
+      await new Promise((done) => setTimeout(done, 4));
+    }
     app.r.check();
   } catch (e) {
     console.warn(e);
@@ -894,15 +1039,17 @@ async function start() {
   document.documentElement.dataset.ready = '';
   let last = performance.now(),
     slow = 0;
+  const rate = meter();
   app.r.fade = 1;
   const loop = (now) => {
     requestAnimationFrame(loop);
     const ms = now - last;
     last = now;
     if (document.hidden || !innerWidth || !innerHeight) return;
+    rate(ms);
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
-    if (app.queue.length || app.job) app.build(app.ship.trip ? 3 : 6);
+    if (app.painting) app.build(app.ship.trip ? 2 : 3);
     // A slow machine gets fewer, larger pixels.
     slow += ((ms > 26 ? 1 : 0) - slow) * 0.02;
     if (slow > 0.7 && !app.low && !app.queue.length && now > 9000 && !window.still) {

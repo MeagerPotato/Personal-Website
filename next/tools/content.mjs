@@ -15,6 +15,63 @@ export const slug = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/**
+ * What Allen settled on 2026-12-23, until src/content says it too: file, what it says, what it should
+ * say. One that no longer fits stops the build.
+ */
+const SETTLED = [
+  ['projects/canadian-fish-demo/index.md', '  demo: https://canadian-fish.vercel.app\n', ''],
+  ['projects/cal-hacks-13/index.md', 'status: in-progress', 'status: completed'],
+  ['projects/cal-hacks-13/index.md', 'I plan its catering', 'I planned its catering'],
+  ['projects/cal-hacks-13/index.md', 'I work on it as', 'I worked on it as'],
+  [
+    'projects/cal-hacks-13/index.md',
+    'the food arrives and the buses show up',
+    'the food arrived and the buses showed up',
+  ],
+  [
+    'projects/hackathons-at-berkeley/index.md',
+    'Logistics director for the student team',
+    'Logistics for the student team',
+  ],
+  [
+    'projects/hackathons-at-berkeley/index.md',
+    'role: Logistics Director',
+    'role: Logistics Director 2026, Logistics Lead 2027',
+  ],
+  [
+    'projects/hackathons-at-berkeley/index.md',
+    'As its logistics director I handle',
+    'As its logistics director for 2026 and its logistics lead for 2027 I handle',
+  ],
+  [
+    'pages/about.md',
+    'avionics team and\nrunning logistics for Cal Hacks 13.0.',
+    'avionics team, and I\nran logistics for Cal Hacks 13.0.',
+  ],
+  [
+    'pages/about.md',
+    "I'm also logistics director at",
+    "I'm also logistics director for 2026 and logistics lead for 2027 at",
+  ],
+  [
+    'resume.yaml',
+    '- role: Logistics Director',
+    '- role: Logistics Director 2026, Logistics Lead 2027',
+  ],
+  ['resume.yaml', 'Plan catering and hacker buses', 'Planned catering and hacker buses'],
+  ['resume.yaml', 'source its merchandise', 'sourced its merchandise'],
+];
+function text(file) {
+  let s = readFileSync(join(src, file), 'utf8');
+  for (const [f, was, now] of SETTLED)
+    if (f === file) {
+      if (s.split(was).length !== 2) throw new Error(`${file}: no longer says "${was}"`);
+      s = s.replace(was, now);
+    }
+  return s;
+}
+
 /** Our own pages are fragments here: /projects/fishai/ is #fishai, and /projects/ the map. */
 const href = (u) =>
   /^https?:|^mailto:/.test(u)
@@ -71,7 +128,7 @@ function parts(md) {
   ].filter((p) => p.html);
 }
 function read(file) {
-  const [, front, body] = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  const [, front, body] = text(file).match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   return { ...yaml.load(front), parts: parts(body) };
 }
 
@@ -87,12 +144,12 @@ const month = (d) =>
   d && new Date(d + '-15').toLocaleString('en-US', { month: 'short', year: 'numeric' });
 for (const f of readdirSync(join(src, 'systems'))) {
   const id = f.replace('.md', ''),
-    s = read(join(src, 'systems', f));
+    s = read(`systems/${f}`);
   if (!s.suns)
     pages[id] = { id, kind: 'system', title: s.name, summary: s.tagline, parts: s.parts };
 }
 for (const id of readdirSync(join(src, 'projects'))) {
-  const p = read(join(src, 'projects', id, 'index.md'));
+  const p = read(`projects/${id}/index.md`);
   if (p.draft) continue;
   pages[id] = {
     id,
@@ -119,9 +176,9 @@ for (const p of Object.values(pages))
     q = pages[q.parent];
     p.system = q.system;
   }
-const about = read(join(src, 'pages/about.md')),
-  contact = read(join(src, 'pages/contact.md')),
-  resume = yaml.load(readFileSync(join(src, 'resume.yaml'), 'utf8'));
+const about = read('pages/about.md'),
+  contact = read('pages/contact.md'),
+  resume = yaml.load(text('resume.yaml'));
 pages.about = { id: 'about', kind: 'page', title: 'About me', summary: '', parts: about.parts };
 pages.contact = {
   id: 'contact',

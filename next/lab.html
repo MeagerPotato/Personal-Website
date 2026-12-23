@@ -18,6 +18,7 @@
     // One world on a turntable. ?w=home&t=10&d=40&pitch=20&yaw=0&cell=2&sun=-60&space=home&run
     import { Renderer } from './js/render.js';
     import { World } from './js/world.js';
+    import { paint } from './js/paint.js';
     import { stars } from './js/stars.js';
     import { RAD } from './js/math.js';
     const q = new URLSearchParams(location.search),
@@ -27,7 +28,10 @@
     const w = new World(rec),
       space = q.get('space') || rec.space || 'home',
       st = stars(r);
-    for (const _ of w.load(r, n('tex', 512)));
+    const run = paint(w.recipe, n('tex', 512));
+    let step = run.next();
+    while (!step.done) step = run.next();
+    w.take(r, step.value);
     r.space({ [space]: 1 });
     const names = ['home', 'software', 'hardware', 'hackathons', 'research'];
     const wells = names.map((k, i) => ({
