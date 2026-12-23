@@ -258,7 +258,7 @@ class App {
       const last = i >= steps.length - 1,
         s = steps[last ? steps.length - 1 : i],
         k = (dpr * s.fine) / s.cell; // samples to one of the page's pixels, a side
-      if (!last && (W * H * k * k > 17e6 || Math.max(W, H) * k > max)) continue;
+      if (!last && (W * H * k * k > 24e6 || Math.max(W, H) * k > max)) continue;
       this.fine(i);
       let cost = 1e4;
       for (let n = 0; n < 4 && (n < 2 || cost < 60); n++) {
@@ -1137,18 +1137,18 @@ async function start() {
     last = now;
     if (document.hidden || !innerWidth || !innerHeight) return;
     const beat = rate(ms);
-    // How fine the picture can be is measured at once, again when everything is painted, and
-    // whenever the window has changed. While frames come late it is measured with less time to
-    // spend; if it is not the drawing that is late, it stays as it is.
     // Not every change comes with an event: another screen, or a window that had no size at first.
     if (devicePixelRatio !== app.dpr || innerWidth !== app.W || innerHeight !== app.H) app.size();
     slow = app.painting ? 0 : slow + ((ms > Math.max(20, beat * 1.6) ? 1 : 0) - slow) * 0.012;
     const still = !app.painting && !(app.ship.trip || app.hold || app.press || app.spin);
+    // How fine the picture can be is measured at once, again when everything is painted, and
+    // whenever the window has changed. While frames come late it is measured with less time to
+    // spend; if it is not the drawing that is late, it stays as it is.
     if (!app.budget) {
       app.fit(6);
       app.fitted = !app.painting;
     } else if (still && !app.fitted && now > (app.moved || 0) + 600) {
-      app.fit(clamp(beat * 0.6, 4.5, 10));
+      app.fit(clamp(beat * 0.7, 4.5, 10));
       slow = 0;
     } else if (still && slow > 0.15 && now > rest && app.low < app.steps.length - 1) {
       app.fit(Math.max(4.5, app.budget * 0.7), app.low);
