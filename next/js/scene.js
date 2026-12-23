@@ -5,11 +5,14 @@ import { groundAt } from './bake.js';
 import { latLon, standing, mulS, dot, RAD, compose, spin, mul } from './math.js';
 import { rng } from './noise.js';
 
+const BIG = 1.36, FEWER = 0.42;
+
 export class Scene {
   constructor(world) {
     this.world = world;
     this.R = world.R;
-    this.k = world.size ?? world.R * 0.062; // how big a house is
+    // How big a house is: a little too big for its planet, so that it can be read from the ship.
+    this.k = world.surface ? (world.size ?? world.R * 0.062) * BIG : world.size;
     this.mesh = new Mesh();
     this.movers = [];
     this.spots = []; // named landmarks: { id, title, text, lat, lon, up, h }
@@ -17,7 +20,7 @@ export class Scene {
   ground(n) {
     return groundAt(this.world, n);
   }
-  /** Draw `fn(mesh)` standing at lat, lon; heading 0 faces its +z south, 90 east. */
+  /** Draw `fn(mesh)` standing at lat, lon; heading 0 faces its +z south, 90 west. */
   put(lat, lon, heading, scale, fn, sink = 0) {
     this.putAt(latLon(lat, lon), heading, scale, fn, sink);
     return this;
@@ -32,7 +35,7 @@ export class Scene {
   scatter({ count, seed = 1, lat = 0, lon = 0, reach = 180, where = () => true, size = [0.8, 1.2], sink = 0 }, fn) {
     const r = rng(seed), mid = latLon(lat, lon), cr = Math.cos(reach * RAD);
     const [x, , z] = standing(mid, 0);
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < Math.ceil(count * (count > 30 ? FEWER : 1)); i++) {
       const c = 1 - r() * (1 - cr), s = Math.sqrt(1 - c * c), a = r() * Math.PI * 2;
       const n = [0, 1, 2].map((k) => mid[k] * c + (x[k] * Math.cos(a) + z[k] * Math.sin(a)) * s);
       const g = this.ground(n), roll = r(), k = size[0] + (size[1] - size[0]) * r(), h = r() * 360;

@@ -6,8 +6,8 @@ import { near } from '../scene.js';
 
 /** 0 where nothing is built, 1 on finished ground, by angle from `at` (radius in degrees). */
 export const built = (n, at, deg) => {
-  const e = fbm(n, 3.2, 4, 31) * 0.5;
-  return near(n, at, deg) + e;
+  const k = near(n, at, deg);
+  return k && k + fbm(n, 3.2, 4, 31) * 0.5;
 };
 /** The unbuilt part. Returns false once there is finished ground here. */
 export function grid(n, s, k, step = 12) {
@@ -16,9 +16,9 @@ export function grid(n, s, k, step = 12) {
   const every = c < 0.35 ? step * 3 : step, a = Math.abs(((lon % every) + every * 1.5) % every - every / 2) * c, b = Math.abs(((lat % step) + step * 1.5) % step - step / 2);
   s.h = -0.012;
   if (k > 0.16) { s.mat = 'cyan'; s.glow = 1; return true; } // the edge being drawn right now
-  if (a < 0.45 || b < 0.45) { s.mat = 'blue'; s.tone = 1.4; s.glow = a < 0.45 && b < 0.45 ? 1 : 0; return true; }
+  if (a < 0.45 || b < 0.45) { s.mat = 'blue'; s.tone = -1.3; s.glow = a < 0.45 && b < 0.45 ? 1 : 0; return true; }
   s.mat = 'ink';
-  s.tone = fbm(n, 9, 2, 5) * 1.2;
+  s.tone = fbm(n, 9, 2, 5) * 1.2 - 2.2;
   return true;
 }
 /** A tower crane, about three houses tall. Its arm is a mover: see fish-online.js. */

@@ -14,15 +14,15 @@ export class World {
     this.ready = false;
   }
   /** Paint and build, a slice at a time. */
-  *load(r, W = 768) {
-    const rec = this.recipe;
+  *load(r, W = 512) {
+    const rec = this.recipe, S = new Scene(rec);
+    if (rec.build) rec.build(S);
+    yield 0;
     if (rec.surface) {
-      const map = yield* bake(rec, W, W / 2);
+      const map = yield* bake(rec, W, W / 2, rec.cloud ? S.spots : []);
       this.tex = { a: r.image(map.W, map.H, map.a, { repeat: true }), b: r.image(map.W, map.H, map.b, { repeat: true }) };
       yield 1;
     }
-    const S = new Scene(rec);
-    if (rec.build) rec.build(S);
     this.spots = S.spots;
     this.scenery = S.mesh.i.length ? r.upload(S.mesh) : null;
     this.movers = S.movers.map((m) => ({ ...m, mesh: r.upload(m.mesh) }));
@@ -57,7 +57,7 @@ export class World {
         r.model({ ...base, R: ball, mesh: o.mesh, m: mul(this.m, m), lift: o.lift, twoSided: o.twoSided });
       }
     }
-    if (c.cloud && !r.casting) r.cloudShell({ ...base, m: this.m, cloud: c.cloud, cloudMat: c.cloudMat, cloudTop: c.cloudTop, cloudTurn: t * 0.0016, lod });
+    if (c.cloud && !r.casting) r.cloudShell({ ...base, m: this.m, tex: this.tex, cloud: c.cloud, cloudMat: c.cloudMat, cloudTop: c.cloudTop, cloudTurn: t * 0.0016, lod });
   }
 }
 /** Turning in the xy plane round a hub h up. */

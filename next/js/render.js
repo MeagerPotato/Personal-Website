@@ -28,6 +28,7 @@ export class Renderer {
       corona: program(gl, S.AIR_VS, S.CORONA_FS),
       sun: program(gl, S.BALL_VS, C + S.SUN_FS),
       dot: program(gl, S.DOT_VS, C + S.DOT_FS),
+      vote: program(gl, FULLSCREEN, C + S.VOTE_FS),
       ink: program(gl, FULLSCREEN, C + S.INK_FS),
       bright: program(gl, FULLSCREEN, S.BRIGHT_FS),
       blur: program(gl, FULLSCREEN, S.BLUR_FS),
@@ -74,26 +75,29 @@ export class Renderer {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const lat = ((j + 0.5) / H - 0.5) * Math.PI, lon = ((i + 0.5) / W) * 2 * Math.PI, c = Math.cos(lat);
       // Stretched along the wind, with a little curl in it.
-      const w = fbm([c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)], 2, 2, 3) * 0.6;
-      const n = fbm([c * Math.sin(lon + w), Math.sin(lat) * 2.6 + w, c * Math.cos(lon + w)], 3.1, 5, 9);
+      const w = fbm([c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)], 2, 2, 3) * 0.5;
+      const n = fbm([c * Math.sin(lon + w), Math.sin(lat) * 1.7 + w, c * Math.cos(lon + w)], 3.4, 3, 9);
       d[j * W + i] = Math.max(0, Math.min(255, 128 + n * 330));
     }
     return texture(this.gl, W, H, d, { format: 'R8', linear: true, repeat: true });
   }
 
-  /** `cell` is how many real pixels one of ours covers. */
-  resize(cssW, cssH, dpr, cell) {
+  /** `cell` is how many real pixels one of ours covers; `fine`, how many samples a side vote for it. */
+  resize(cssW, cssH, dpr, cell, fine = 3) {
     const gl = this.gl, w = Math.ceil((cssW * dpr) / cell), h = Math.ceil((cssH * dpr) / cell);
     this.aspect = w / h;
-    if (this.w === w && this.h === h) return;
+    if (this.w === w && this.h === h && this.fine === fine) return;
+    this.fine = fine;
     this.w = w;
     this.h = h;
     this.canvas.width = w;
     this.canvas.height = h;
     this.canvas.style.width = (w * cell) / dpr + 'px';
     this.canvas.style.height = (h * cell) / dpr + 'px';
-    for (const t of [this.g, this.c, ...(this.bloom || [])]) dropTarget(gl, t);
-    this.g = target(gl, w, h, { depth: true });
+    for (const t of [this.g, this.sky, this.v, this.c, ...(this.bloom || [])]) dropTarget(gl, t);
+    this.g = target(gl, w * fine, h * fine, { depth: true });
+    this.sky = target(gl, w, h);
+    this.v = target(gl, w, h);
     this.c = target(gl, w, h);
     this.bloom = [2, 2, 4, 4, 8, 8].map((k) => target(gl, Math.max(1, w / k | 0), Math.max(1, h / k | 0), { linear: true }));
   }
@@ -196,16 +200,12 @@ export class Renderer {
     this.shadowOn = true;
   }
 
-  begin(time, wells) {
+  begin(time, wells, stars) {
     const gl = this.gl;
     this.time = time;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.g.fbo);
-    gl.viewport(0, 0, this.w, this.h);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(true);
-    gl.enable(gl.DEPTH_TEST);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     const u = this.use(this.p.space);
     gl.uniform2f(u.uRes, this.w, this.h);
@@ -221,8 +221,15 @@ export class Renderer {
     gl.uniform1i(u.uRow0, SPACE0);
     this.bind(0, this.wake ? this.wake[0].tex : this.flat, u.uWake);
     gl.uniform4f(u.uWakeBox, this.wake ? this.wakeAt[0] : 1e9, this.wakeAt[1], this.wakeSize, this.wakeSize);
-    this.full(this.g);
+    this.full(this.sky);
+    this.backdrop = true; // stars go straight onto it
+    if (stars) this.points(stars, 700);
+    this.backdrop = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.g.fbo);
+    gl.viewport(0, 0, this.g.w, this.g.h);
     gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
 
   lights(u, sun, mid, R, amb) {
@@ -270,7 +277,7 @@ export class Renderer {
     gl.uniformMatrix4fv(u.uM, false, b.m);
     gl.uniform1f(u.uR, b.R * (b.cloudTop || 1.085));
     gl.uniform1f(u.uRelief, 0);
-    this.bind(1, this.level, u.uB);
+    this.bind(1, b.tex.b, u.uB);
     this.bind(2, this.clouds, u.uClouds);
     gl.uniform1f(u.uCloud, b.cloud);
     gl.uniform1f(u.uCloudTurn, b.cloudTurn || 0);
@@ -363,6 +370,8 @@ export class Renderer {
     gl.uniform3fv(u.uEye, this.eye);
     gl.uniform1f(u.uTile, tile);
     gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uFine, this.backdrop ? 1 : this.fine);
+    gl.uniform2f(u.uRes, this.w, this.h);
     gl.bindVertexArray(d.vao);
     gl.drawArrays(gl.POINTS, 0, d.n);
   }
@@ -373,13 +382,19 @@ export class Renderer {
     this.shadowOn = false;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    let u = this.use(this.p.ink);
+    let u = this.use(this.p.vote);
     this.bind(0, this.g.tex, u.uG);
     this.bind(1, this.g.depth, u.uZ);
-    this.bind(2, this.lut, u.uLut);
+    this.bind(2, this.sky.tex, u.uSky);
     gl.uniform2f(u.uRes, this.w, this.h);
+    gl.uniform1i(u.uFine, this.fine);
     gl.uniform1f(u.uNear, NEAR);
     gl.uniform1f(u.uFar, FAR);
+    this.full(this.v);
+    u = this.use(this.p.ink);
+    this.bind(0, this.v.tex, u.uG);
+    this.bind(2, this.lut, u.uLut);
+    gl.uniform2f(u.uRes, this.w, this.h);
     gl.uniform3fv(u.uAirA, this.air[0]);
     gl.uniform3fv(u.uAirB, this.air[1]);
     this.full(this.c);

@@ -54,7 +54,7 @@ export default {
       const t = near(n, c, r);
       if (t > 0.12) {
         const g = hash(Math.floor(n[0] * 60), Math.floor(n[1] * 60) + Math.floor(n[2] * 60) * 3);
-        if (g < t * 0.42) { s.glow = 1; s.mat = c === at.city ? 'stone' : s.mat; }
+        if (g < t * 0.42) { s.glow = 0.5; s.mat = c === at.city ? 'stone' : s.mat; }
       }
     }
   },
@@ -74,7 +74,7 @@ export default {
       });
     S.spot('berkeley', 24, 14, 2.6, 'UC Berkeley', 'Aerospace engineering, class of 2030.');
     // ---- The Fisher Lab, and what it studies ----
-    S.put(44, -6, 30, 1, (m) => {
+    S.put(44, -6, 30, 0.85, (m) => {
       m.mat('white').box(1.5, 0.5, 0.8).push().at(-0.35, 0.5, 0).mat('white', -0.6).box(0.8, 0.34, 0.8).pop();
       for (let i = 0; i < 6; i++) m.push().at(i * 0.24 - 0.6, 0.16, 0.404).mat(i % 3 ? 'gold' : 'cyan', 0, 0.8).box(0.15, 0.18, 0.01).pop();
       m.push().at(0.42, 0.5, 0).mat('cyan', 0.4, 0.5).dome(0.3, 10).pop();
@@ -85,7 +85,7 @@ export default {
     }, S.hover(44, -6, 1.5, 0.8, 50));
     S.spot('fisher-lab', 44, -6, 1.6, 'Fisher Lab', 'Student lab assistant: how a fruit fly’s compass finds its bearings again.');
     // ---- The bridge ----
-    S.put(16, -24, 38, 1.35, (m) => {
+    S.put(16, -24, 38, 0.95, (m) => {
       const span = 2.35, y = (x) => 0.62 - (x * x) / 20;
       for (let i = -10; i < 10; i++) { const a = (i / 10) * span * 1.35, b = ((i + 1) / 10) * span * 1.35; m.mat('red', 0.2).beam([a, y(a), 0], [b, y(b), 0], 0.13); }
       for (const s of [-1, 1]) {
@@ -103,9 +103,9 @@ export default {
     }, 0.02);
     S.spot('golden-gate', 16, -24, 2.1, 'The Golden Gate', 'Home is Berkeley, across the bay.');
     // ---- San Francisco ----
-    S.scatter({ count: 60, seed: 5, lat: 5, lon: -13, reach: 5, where: (g) => g.h > 0.004 && g.mat !== 'sand' }, (m, k) => tower(m, 0.2 + k * 0.16, 0.3 + k * k * 1.15, 0.2 + (1 - k) * 0.14, ['slate', 'steel', 'stone', 'white'][Math.floor(k * 4)], k));
-    S.put(5, -13, 0, 1, (m) => m.mat('white').box(0.34, 1.9, 0.34, 0.06).push().at(0, 1.86, 0).mat('red', 0, 0.95).ball(0.04, 4).pop());
-    S.scatter({ count: 150, seed: 8, lat: 5, lon: -13, reach: 9, where: (g, n, k) => g.h > 0.004 && k > 0.45 && g.mat !== 'sand' }, (m, k) => house(m, ['pink', 'cyan', 'gold', 'white', 'violet'][Math.floor(k * 50) % 5], 'slate'));
+    [[2, -11, 0.9, 'slate'], [6, -9.5, 0.6, 'stone'], [8, -13, 0.8, 'steel'], [3, -15.5, 0.65, 'white'], [6.5, -16.5, 0.45, 'slate'], [0.5, -13.5, 0.5, 'steel'], [5.5, -6.5, 0.4, 'white']].forEach(([la, lo, h, c], i) => S.put(la, lo, 12, 1, (m) => tower(m, 0.36, h, 0.34, c, i / 7)));
+    S.put(5, -13, 0, 1, (m) => m.mat('white', 0.4).box(0.42, 1.75, 0.42, 0.08).push().at(0, 1.7, 0).mat('red', 0, 0.95).ball(0.06, 4).pop());
+    S.scatter({ count: 60, seed: 8, lat: 5, lon: -13, reach: 9, where: (g, n, k) => g.h > 0.004 && k > 0.45 && g.mat !== 'sand' && near(n, at.city, 5.5) === 0 }, (m, k) => house(m, ['pink', 'cyan', 'gold', 'white', 'violet'][Math.floor(k * 50) % 5], 'slate'));
     // ---- Cal Aero ----
     S.put(-22, 30, 25, 1, (m) => {
       m.mat('slate', -0.4).box(4.2, 0.03, 0.62);
