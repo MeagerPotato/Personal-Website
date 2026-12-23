@@ -2,21 +2,39 @@
 export function program(gl, vs, fs, defs = '') {
   const make = (type, src) => {
     const s = gl.createShader(type);
-    gl.shaderSource(s, '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' + defs + src);
+    gl.shaderSource(
+      s,
+      '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' +
+        defs +
+        src,
+    );
     gl.compileShader(s);
     return s;
   };
-  const p = gl.createProgram(), v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
+  const p = gl.createProgram(),
+    v = make(gl.VERTEX_SHADER, vs),
+    f = make(gl.FRAGMENT_SHADER, fs);
   gl.attachShader(p, v);
   gl.attachShader(p, f);
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error([gl.getShaderInfoLog(v), gl.getShaderInfoLog(f), gl.getProgramInfoLog(p)].join('\n'));
-  const u = {};
-  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-    const name = gl.getActiveUniform(p, i).name.replace('[0]', '');
-    u[name] = gl.getUniformLocation(p, name);
-  }
-  return { p, u };
+  // Asked for the first time it is used, so that the driver can compile them all at once meanwhile.
+  let u = null;
+  return {
+    p,
+    get u() {
+      if (u) return u;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+        throw new Error(
+          [gl.getShaderInfoLog(v), gl.getShaderInfoLog(f), gl.getProgramInfoLog(p)].join('\n'),
+        );
+      u = {};
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+        const name = gl.getActiveUniform(p, i).name.replace('[0]', '');
+        u[name] = gl.getUniformLocation(p, name);
+      }
+      return u;
+    },
+  };
 }
 
 export function texture(gl, w, h, data, { format = 'RGBA8', linear = false, repeat = false } = {}) {
@@ -38,14 +56,20 @@ export function texture(gl, w, h, data, { format = 'RGBA8', linear = false, repe
   return tex;
 }
 /** Something to draw into. */
-export function target(gl, w, h, { format = 'RGBA8', linear = false, depth = false, color = true } = {}) {
+export function target(
+  gl,
+  w,
+  h,
+  { format = 'RGBA8', linear = false, depth = false, color = true } = {},
+) {
   const t = { w, h, fbo: gl.createFramebuffer() };
   if (color) t.tex = texture(gl, w, h, null, { format, linear });
   if (depth) t.depth = texture(gl, w, h, null, { format: 'DEPTH' });
   gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
   if (color) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
   else gl.drawBuffers([gl.NONE]);
-  if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.depth, 0);
+  if (depth)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.depth, 0);
   t.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   return t;
@@ -59,7 +83,10 @@ export function dropTarget(gl, t) {
 
 /** Upload a Mesh (mesh.js). Attributes: 0 position, 1 normal, 2 material, tone, glow, sway. */
 export function upload(gl, mesh) {
-  const vao = gl.createVertexArray(), b = gl.createBuffer(), e = gl.createBuffer(), d = mesh.pack();
+  const vao = gl.createVertexArray(),
+    b = gl.createBuffer(),
+    e = gl.createBuffer(),
+    d = mesh.pack();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, b);
   gl.bufferData(gl.ARRAY_BUFFER, d.vertices, gl.STATIC_DRAW);

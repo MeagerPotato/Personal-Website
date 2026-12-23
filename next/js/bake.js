@@ -9,10 +9,14 @@ export const SLOPE = 40;
  * the ball's radius. A generator, so that a big world can be painted a few rows per frame.
  */
 export function* bake(world, W, H, spots = [], rowsPerStep = 8) {
-  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4), h = new Float32Array(W * H);
-  const s = { mat: 'rock', tone: 0, h: 0, glow: 0, wet: 0 }, n = [0, 0, 0];
+  const a = new Uint8Array(W * H * 4),
+    b = new Uint8Array(W * H * 4),
+    h = new Float32Array(W * H);
+  const s = { mat: 'rock', tone: 0, h: 0, glow: 0, wet: 0 },
+    n = [0, 0, 0];
   for (let j = 0; j < H; j++) {
-    const lat = ((j + 0.5) / H - 0.5) * Math.PI, cl = Math.cos(lat);
+    const lat = ((j + 0.5) / H - 0.5) * Math.PI,
+      cl = Math.cos(lat);
     n[1] = Math.sin(lat);
     for (let i = 0; i < W; i++) {
       const lon = ((i + 0.5) / W) * 2 * Math.PI;
@@ -29,21 +33,33 @@ export function* bake(world, W, H, spots = [], rowsPerStep = 8) {
     }
     if (j % rowsPerStep === rowsPerStep - 1) yield j / H;
   }
-  calm(a, h, W, H);
+  yield* calm(a, h, W, H);
   yield 1;
   const clip = (v) => Math.max(0, Math.min(255, Math.round(128 + v)));
   for (let j = 0; j < H; j++) {
-    const cl = Math.max(0.08, Math.cos(((j + 0.5) / H - 0.5) * Math.PI)), dx = (2 * Math.PI * cl) / W, dy = Math.PI / H;
+    if (j % 32 === 0) yield 1;
+    const cl = Math.max(0.08, Math.cos(((j + 0.5) / H - 0.5) * Math.PI)),
+      dx = (2 * Math.PI * cl) / W,
+      dy = Math.PI / H;
     for (let i = 0; i < W; i++) {
-      const k = j * W + i, e = h[j * W + ((i + 1) % W)] - h[j * W + ((i + W - 1) % W)];
+      const k = j * W + i,
+        e = h[j * W + ((i + 1) % W)] - h[j * W + ((i + W - 1) % W)];
       const nn = h[Math.min(H - 1, j + 1) * W + i] - h[Math.max(0, j - 1) * W + i];
       b[k * 4] = clip((e / dx / 2) * SLOPE);
       b[k * 4 + 1] = clip((nn / dy / 2) * SLOPE);
       b[k * 4 + 2] = Math.max(0, Math.min(255, h[k] * 1000 + 64));
       if (!spots.length) continue;
-      const lat = ((j + 0.5) / H - 0.5) * Math.PI, lon = ((i + 0.5) / W) * 2 * Math.PI;
+      const lat = ((j + 0.5) / H - 0.5) * Math.PI,
+        lon = ((i + 0.5) / W) * 2 * Math.PI;
       let clear = 0; // no cloud over a landmark
-      for (const { up } of spots) clear = Math.max(clear, (Math.cos(lat) * (Math.sin(lon) * up[0] + Math.cos(lon) * up[2]) + Math.sin(lat) * up[1] - 0.94) / 0.06);
+      for (const { up } of spots)
+        clear = Math.max(
+          clear,
+          (Math.cos(lat) * (Math.sin(lon) * up[0] + Math.cos(lon) * up[2]) +
+            Math.sin(lat) * up[1] -
+            0.94) /
+            0.06,
+        );
       b[k * 4 + 3] = Math.min(1, clear * 1.6) * 255;
     }
   }
@@ -60,34 +76,58 @@ export function groundAt(world, n) {
  * Take out what is finer than a pixel on screen: a patch of one or two texels joins what is round it,
  * and heights and tones are softened, so that the light falls in clean areas instead of speckles.
  */
-function calm(a, h, W, H) {
+function* calm(a, h, W, H) {
   const at = (i, j) => Math.max(0, Math.min(H - 1, j)) * W + ((i + W) % W);
   for (let pass = 0; pass < 2; pass++) {
     const was = a.slice();
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const k = at(i, j) * 4, seen = [];
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
-        const q = at(i + x, j + y) * 4, f = seen.find((e) => was[e[0]] === was[q]);
-        if (f) f[1]++; else seen.push([q, 1]);
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        if (!i && j % 16 === 0) yield 1;
+        const k = at(i, j) * 4,
+          me = was[k],
+          seen = [];
+        if (
+          was[at(i - 1, j) * 4] === me &&
+          was[at(i + 1, j) * 4] === me &&
+          was[at(i, j - 1) * 4] === me &&
+          was[at(i, j + 1) * 4] === me
+        )
+          continue;
+        for (let y = -1; y <= 1; y++)
+          for (let x = -1; x <= 1; x++) {
+            const q = at(i + x, j + y) * 4,
+              f = seen.find((e) => was[e[0]] === was[q]);
+            if (f) f[1]++;
+            else seen.push([q, 1]);
+          }
+        if (seen.length < 2 || was[k + 2]) continue;
+        const top = seen.reduce((p, e) => (e[1] > p[1] ? e : p)),
+          mine = seen.find((e) => was[e[0]] === was[k]);
+        if (mine[1] < 4 && top[1] > mine[1]) for (const c of [0, 1, 3]) a[k + c] = was[top[0] + c];
       }
-      if (seen.length < 2 || was[k + 2]) continue;
-      const top = seen.reduce((p, e) => (e[1] > p[1] ? e : p)), mine = seen.find((e) => was[e[0]] === was[k]);
-      if (mine[1] < 4 && top[1] > mine[1]) for (const c of [0, 1, 3]) a[k + c] = was[top[0] + c];
-    }
   }
   const t = new Float32Array(W * H);
   for (let k = 0; k < t.length; k++) t[k] = a[k * 4 + 1];
-  for (const f of [h, t]) for (let pass = 0; pass < (f === h ? 1 : 2); pass++) {
-    const was = f.slice();
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const k = at(i, j), m = a[k * 4];
-      let sum = was[k] * 2, n = 2;
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
-        const q = at(i + x, j + y);
-        if (f === h || a[q * 4] === m) { sum += was[q]; n++; } // a tone never bleeds into another material
-      }
-      f[k] = sum / n;
+  for (const f of [h, t])
+    for (let pass = 0; pass < (f === h ? 1 : 2); pass++) {
+      const was = f.slice();
+      for (let j = 0; j < H; j++)
+        for (let i = 0; i < W; i++) {
+          if (!i && j % 16 === 0) yield 1;
+          const k = at(i, j),
+            m = a[k * 4];
+          let sum = was[k] * 2,
+            n = 2;
+          for (let y = -1; y <= 1; y++)
+            for (let x = -1; x <= 1; x++) {
+              const q = at(i + x, j + y);
+              if (f === h || a[q * 4] === m) {
+                sum += was[q];
+                n++;
+              } // a tone never bleeds into another material
+            }
+          f[k] = sum / n;
+        }
     }
-  }
   for (let k = 0; k < t.length; k++) if (!a[k * 4 + 2]) a[k * 4 + 1] = t[k];
 }

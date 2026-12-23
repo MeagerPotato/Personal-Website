@@ -211,6 +211,20 @@ void main(){
   vQ = vec4(aQ.x, (aQ.y + tw) * near, aQ.z * near, near);
   if (near < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
+// The same stars at speed: each one a line as long as the way we came in a moment.
+export const STREAK_VS = `
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz end | row tone glow phase
+uniform mat4 uVP; uniform vec3 uEye, uPull; uniform float uTile;
+flat out int vRow; out float vTone;
+void main(){
+  vec3 p = uEye + (fract((aP.xyz * uTile - uEye) / uTile + 0.5) - 0.5) * uTile;
+  float d = length(p - uEye), k = smoothstep(uTile * 0.5, uTile * 0.3, d);
+  gl_Position = uVP * vec4(p + uPull * aP.w * (0.5 + aQ.w), 1.0);
+  vRow = int(aQ.x);
+  vTone = mix(aQ.y + 1.2, 1.6, aP.w) * k;
+  if (k < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+export const STREAK_FS = `flat in int vRow; in float vTone; out vec4 o; void main(){ o = pack(vRow, vTone, 0.3, 0.0); }`;
 export const DOT_FS = `
 flat in vec4 vQ; flat in float vS; out vec4 o;
 void main(){

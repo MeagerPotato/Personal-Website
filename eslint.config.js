@@ -69,8 +69,12 @@ export default defineConfig(
 
   // --- Environments ----------------------------------------------------------------------------
   {
-    files: ['src/shell/**', 'src/universe/**'],
+    files: ['src/shell/**', 'src/universe/**', 'next/js/**'],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: ['next/tools/**'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
     files: ['scripts/**', '*.config.{js,mjs,ts}', '.prettierrc.mjs'],
