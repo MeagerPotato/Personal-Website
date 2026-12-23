@@ -52,11 +52,30 @@ export const BALL_FS = `
 in vec3 vN; in vec3 vW; out vec4 o;
 uniform sampler2D uA, uB, uClouds; uniform mat4 uM; uniform float uTime, uCloud, uAir, uCloudTurn;
 uniform int uLamp;
+// What is painted here. The map holds one material a texel, and materials cannot be mixed: so of the
+// nine texels round this place, near ones counting most, the material that weighs most wins. An edge
+// then runs smoothly between them instead of in teeth. The tone, lamp and glint are mixed.
+vec4 paint(vec2 uv){
+  ivec2 size = textureSize(uA, 0);
+  vec2 q = uv * vec2(size), f = fract(q) - 0.5;
+  ivec2 p = ivec2(floor(q));
+  vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+  vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+  vec4 sum[4] = vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0)); vec4 n = vec4(0.0), id = vec4(-1.0);
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
+    vec4 t = texelFetch(uA, ivec2((p.x + i - 1 + size.x) % size.x, clamp(p.y + j - 1, 0, size.y - 1)), 0);
+    float w = wx[i] * wy[j];
+    for (int k = 0; k < 4; k++) if (id[k] == t.r || id[k] < 0.0) { id[k] = t.r; n[k] += w; sum[k] += t * w; break; }
+  }
+  int k = 0;
+  for (int i = 1; i < 4; i++) if (n[i] > n[k]) k = i;
+  return vec4(id[k], sum[k].yzw / n[k]);
+}
 void main(){
   vec3 n = normalize(vN);
   vec2 uv = vec2(atan(n.x, n.z) / (2.0 * PI), asin(clamp(n.y, -1.0, 1.0)) / PI + 0.5);
   uv.x = fract(uv.x);
-  vec4 a = textureLod(uA, uv, 0.0), b = textureLod(uB, uv, 0.0);
+  vec4 a = paint(uv), b = textureLod(uB, uv, 0.0);
   vec3 east = normalize(vec3(n.z, 0.0, -n.x) + 1e-5), north = cross(n, east);
   vec2 s = (b.rg * 255.0 - 128.0) / 40.0;
   mat3 R = mat3(uM) / length(uM[0].xyz);
@@ -204,8 +223,8 @@ void main(){
 // ---- small lights: stars, orbit dots, sparks ----
 export const DOT_VS = `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz size | row tone glow phase
-uniform mat4 uVP; uniform vec3 uEye; uniform float uTile, uTime, uFine; uniform vec2 uRes;
-flat out vec4 vQ; flat out vec3 vS; // vS: size, and where its middle is, in pixels
+uniform mat4 uVP; uniform vec3 uEye; uniform float uTile, uTime, uFine, uUnit; uniform vec2 uRes;
+flat out vec4 vQ; flat out vec4 vS; // vS: size, where its middle is, in pixels, and how wide its parts are
 void main(){
   vec3 p = aP.xyz;
   float s = aP.w, near = 1.0;
@@ -216,22 +235,22 @@ void main(){
     near = smoothstep(uTile * 0.5, uTile * 0.36, d) * smoothstep(8.0, 40.0, d);
   }
   gl_Position = uVP * vec4(p, 1.0);
-  gl_PointSize = uTile > 0.0 ? s + 2.0 : s * uFine;
-  vS = vec3(s, (gl_Position.xy / gl_Position.w * 0.5 + 0.5) * uRes);
+  gl_PointSize = uTile > 0.0 ? s * uUnit + 2.0 : s * uUnit * uFine;
+  vS = vec4(s, (gl_Position.xy / gl_Position.w * 0.5 + 0.5) * uRes, uUnit);
   float tw = uTile > 0.0 ? 0.6 * sin(uTime * (0.6 + aQ.w * 1.7) + aQ.w * 40.0) : 0.0;
   vQ = vec4(aQ.x, aQ.y + tw, aQ.z, near);
   if (near < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const DOT_FS = `
-flat in vec4 vQ; flat in vec3 vS; out vec4 o;
+flat in vec4 vQ; flat in vec4 vS; out vec4 o;
 void main(){ o = pack(int(vQ.x), vQ.y, vQ.z, 0.0); }`;
-// A star is a square of one pixel, or a small cross. It covers each pixel under it by as much as it
+// A star is a small square, or a small cross. It covers each pixel under it by as much as it
 // lies on it, so it glides instead of hopping from one to the next.
 export const STAR_FS = `
-flat in vec4 vQ; flat in vec3 vS; out vec4 o;
+flat in vec4 vQ; flat in vec4 vS; out vec4 o;
 void main(){
-  vec2 d = abs(gl_FragCoord.xy - vS.yz), one = clamp(1.0 - d, 0.0, 1.0), all = clamp(vS.x * 0.5 + 0.5 - d, 0.0, 1.0);
-  float far = max(d.x, d.y), k = vS.x > 2.5 ? max(all.x * one.y, one.x * all.y) : one.x * one.y;
+  vec2 d = abs(gl_FragCoord.xy - vS.yz), one = clamp((vS.w + 1.0) * 0.5 - d, 0.0, 1.0), all = clamp((vS.x * vS.w + 1.0) * 0.5 - d, 0.0, 1.0);
+  float far = max(d.x, d.y) / vS.w, k = vS.x > 2.5 ? max(all.x * one.y, one.x * all.y) : one.x * one.y;
   if (k <= 0.0) discard;
   float t = vQ.y - (vS.x > 2.5 ? far * 1.3 : 0.0);
   o = vec4(ink(int(vQ.x), t, 1.0), vQ.z * smoothstep(1.4, 0.4, far)) * pow(k, 0.75) * vQ.w;
@@ -343,7 +362,7 @@ void main(){
 // ---- samples to pixels ----
 export const MIX_FS = `
 in vec2 v; out vec4 o;
-uniform sampler2D uG, uZ, uSky; uniform vec2 uRes; uniform float uNear, uFar; uniform int uFine; uniform vec3 uAirA, uAirB;
+uniform sampler2D uG, uZ, uSky; uniform vec2 uRes; uniform float uNear, uFar; uniform int uFine, uEdge; uniform vec3 uAirA, uAirB;
 float lin(float d){ d = d * 2.0 - 1.0; return 2.0*uNear*uFar / (uFar + uNear - d*(uFar - uNear)); }
 float z(ivec2 q){ return lin(texelFetch(uZ, clamp(q, ivec2(0), ivec2(uRes) * uFine - 1), 0).r); }
 void main(){
@@ -362,9 +381,9 @@ void main(){
     vec4 c = sky;
     if (d < 0.99999) {
       // An edge in front of something further away catches a little light; what is behind it, a
-      // little shade. Both a pixel wide.
+      // little shade.
       float t = g.g * 8.0, me = lin(d), far = 0.006 * me + 0.14;
-      float a = z(q + ivec2(0,uFine)), b = z(q - ivec2(uFine,0)), e = z(q + ivec2(uFine,0)), f = z(q - ivec2(0,uFine));
+      float a = z(q + ivec2(0,uEdge)), b = z(q - ivec2(uEdge,0)), e = z(q + ivec2(uEdge,0)), f = z(q - ivec2(0,uEdge));
       if (max(a - me, b - me) > far && g.b < 0.2) t += 0.6 * smoothstep(1.5, 4.0, t);
       if (max(max(me - a, me - b), max(me - e, me - f)) > far) t -= 0.7;
       int row = int(g.r * 255.0 + 0.5), tone = int(clamp(t + 0.5, 0.0, 7.0));
@@ -382,7 +401,13 @@ void main(){
   c /= all;
   o = vec4(sqrt(c.rgb), c.a);
 }`;
-export const BRIGHT_FS = `in vec2 v; out vec4 o; uniform sampler2D uG; void main(){ vec4 c = texture(uG, v); o = vec4(c.rgb * c.a, 1.0); }`;
+export const BRIGHT_FS = `
+in vec2 v; out vec4 o; uniform sampler2D uG; uniform int uStep;
+void main(){
+  vec3 s = vec3(0.0); ivec2 p = ivec2(gl_FragCoord.xy) * uStep, end = textureSize(uG, 0) - 1;
+  for (int j = 0; j < uStep; j++) for (int i = 0; i < uStep; i++) { vec4 c = texelFetch(uG, min(p + ivec2(i, j), end), 0); s += c.rgb * c.a; }
+  o = vec4(s / float(uStep * uStep), 1.0);
+}`;
 export const BLUR_FS = `
 in vec2 v; out vec4 o; uniform sampler2D uG; uniform vec2 uPx;
 void main(){

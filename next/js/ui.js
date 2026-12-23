@@ -44,10 +44,13 @@ export class UI {
       $('#names').append(el);
       return { b, el, on: false };
     });
-    this.order = [...this.labels].sort((a, b) => rank(a.b) - rank(b.b));
+    this.order = [...this.labels].sort((a, b) => rank(a.b) - rank(b.b)); // who chooses a place first
     this.fill();
     this.pins = [];
-    document.fonts?.ready.then(() => this.labels.forEach((l) => (l.w = l.h = 0)));
+    document.fonts?.ready.then(() => {
+      this.wordsAt = 0;
+      for (const l of this.labels) l.w = l.h = 0;
+    });
     $('#close').addEventListener('click', () => app.go('fly'));
     this.prompt.addEventListener('click', () => this.near && app.open(this.near));
     $('#sound').addEventListener('click', () => {
@@ -223,6 +226,16 @@ export class UI {
     }
     return this.room;
   }
+  /** Where the words on the first screen end, on the right. */
+  words() {
+    if (this.wordsAt !== innerWidth) {
+      this.wordsAt = innerWidth;
+      const all = document.createRange();
+      all.selectNodeContents($('#title p'));
+      this.wordsEnd = all.getBoundingClientRect().right;
+    }
+    return this.wordsEnd;
+  }
   /** Does this one show its name just now? */
   named(b) {
     return this.labels.some((l) => l.b === b && l.on);
@@ -338,36 +351,64 @@ export class UI {
           [e.x + r * 0.7 + l.w / 2, e.y - r * 0.6 - l.h],
           [e.x - r * 0.7 - l.w / 2, e.y - r * 0.6 - l.h],
         ];
+        // On the map also a little further out.
+        if (map)
+          for (const [i, j] of [
+            [0, 1],
+            [0, -1],
+            [1, 0],
+            [-1, 0],
+            [0.8, 0.8],
+            [-0.8, 0.8],
+            [0.8, -0.8],
+            [-0.8, -0.8],
+          ])
+            tries.push([e.x + i * (r + 14 + l.w / 2), e.y + j * (r + 14) + ((j - 1) / 2) * l.h]);
+        // What has others going round it may also wear its name outside all of their orbits.
+        if (map && app.seen.some((q) => q.b.around === l.b.id)) {
+          const tilt = Math.abs(app.r.fwd[1]);
+          let reach = 0;
+          for (const q of app.seen)
+            if (q.b.around === l.b.id)
+              reach = Math.max(reach, Math.hypot(q.x - e.x, (q.y - e.y) / tilt) * tilt + q.px);
+          tries.push([e.x, e.y - reach - l.h - 6], [e.x, e.y + reach + 6]);
+        }
+        // Where it was, if that will still do; else the first free place. On the map a system or a
+        // planet always gets its name: with no place free, where it hides the least of a neighbour.
+        const all = map ? tries.length : flying ? 2 : 1,
+          must = map && (l.b.kind === 'sun' || l.b.kind === 'planet');
         let x,
           y,
           box,
-          k = 0;
+          least = must ? 1e4 : 0.01;
         on = false;
-        // Systems and planets always get a name on the map, if need be over a neighbour.
-        const all = map ? 8 : flying ? 2 : 1,
-          must = map && (l.b.kind === 'sun' || l.b.kind === 'planet') ? 8 : 0;
-        for (; k < all + must && !on; k++) {
-          [x, y] = tries[(k + (l.side || 0)) % Math.max(all, 1)];
-          box = [x - l.w / 2 - 3, y - 1, x + l.w / 2 + 3, y + l.h + 1];
-          on =
-            box[0] > x0 &&
-            box[2] < x1 &&
-            y > 60 &&
-            box[3] < y1 &&
-            !boxes.some((q) => q[0] < box[2] && q[2] > box[0] && q[1] < box[3] && q[3] > box[1]) &&
-            !(
-              (map || flying) &&
-              k < all &&
-              app.seen.some(
-                (q) =>
-                  q !== e &&
-                  q.on &&
-                  Math.hypot(q.x - clamp(q.x, box[0], box[2]), q.y - clamp(q.y, box[1], box[3])) <
-                    q.px * 0.9,
-              )
-            );
+        for (let k = 0; k < all && least > 0; k++) {
+          const side = (k + (l.side || 0)) % all,
+            [a, b] = tries[side],
+            c = [a - l.w / 2 - 3, b - 1, a + l.w / 2 + 3, b + l.h + 1];
+          if (
+            c[0] <= x0 ||
+            c[2] >= x1 ||
+            b <= 60 ||
+            c[3] >= y1 ||
+            boxes.some((q) => q[0] < c[2] && q[2] > c[0] && q[1] < c[3] && q[3] > c[1])
+          )
+            continue;
+          let over = 0;
+          if (map || flying)
+            for (const q of app.seen)
+              if (q !== e && q.on)
+                over = Math.max(
+                  over,
+                  q.px * 0.9 -
+                    Math.hypot(q.x - clamp(q.x, c[0], c[2]), q.y - clamp(q.y, c[1], c[3])),
+                );
+          if (over && over > least - 4) continue; // not back and forth between two like it
+          least = over;
+          on = true;
+          [x, y, box, l.at] = [a, b, c, side];
         }
-        if (on) l.side = (k - 1 + (l.side || 0)) % all;
+        if (on) l.side = l.at;
         if (!on && hot) {
           [x, y] = tries[0];
           box = [x, y, x, y];
@@ -462,7 +503,7 @@ export class UI {
     this.root.toggleAttribute('data-trip', !!app.ship.trip);
   }
 }
-const rank = (b) => ({ sun: 0, planet: 1, station: 2, moon: 3 })[b.kind];
+const rank = (b) => ({ planet: 0, sun: 1, station: 2, moon: 3 })[b.kind];
 /** Its middle is behind something nearer. */
 const covered = (app, e) =>
   app.seen.some((q) => q !== e && q.on && q.d < e.d && Math.hypot(e.x - q.x, e.y - q.y) < q.px);

@@ -149,7 +149,7 @@ export class Renderer {
   }
 
   /** `cell` is how many real pixels one of ours covers; `fine`, how many samples a side it is mixed from. */
-  resize(cssW, cssH, dpr, cell, fine) {
+  resize(cssW, cssH, dpr, cell, fine, unit) {
     const gl = this.gl,
       w = Math.ceil((cssW * dpr) / cell),
       h = Math.ceil((cssH * dpr) / cell);
@@ -157,6 +157,7 @@ export class Renderer {
     // Always: zooming the browser changes these and nothing else.
     this.canvas.style.width = (w * cell) / dpr + 'px';
     this.canvas.style.height = (h * cell) / dpr + 'px';
+    this.unit = unit;
     if (this.w === w && this.h === h && this.fine === fine) return;
     this.fine = fine;
     this.w = w;
@@ -167,8 +168,9 @@ export class Renderer {
     this.g = target(gl, w * fine, h * fine, { depth: true });
     this.sky = target(gl, w, h);
     this.c = target(gl, w, h);
-    this.bloom = [2, 2, 4, 4, 8, 8].map((k) =>
-      target(gl, Math.max(1, (w / k) | 0), Math.max(1, (h / k) | 0), { linear: true }),
+    this.glow = Math.max(1, Math.round(unit)) * 2;
+    this.bloom = [1, 1, 2, 2, 4, 4].map((k) =>
+      target(gl, Math.ceil(w / this.glow / k), Math.ceil(h / this.glow / k), { linear: true }),
     );
   }
 
@@ -509,6 +511,7 @@ export class Renderer {
     gl.uniform1f(u.uTile, tile);
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uFine, this.fine);
+    gl.uniform1f(u.uUnit, Math.max(1, this.unit * 0.66));
     gl.uniform2f(u.uRes, this.w, this.h);
     gl.bindVertexArray(d.vao);
     gl.drawArrays(gl.POINTS, 0, d.n);
@@ -526,6 +529,7 @@ export class Renderer {
     this.bind(2, this.sky.tex, u.uSky);
     gl.uniform2f(u.uRes, this.w, this.h);
     gl.uniform1i(u.uFine, this.fine);
+    gl.uniform1i(u.uEdge, Math.max(this.fine, Math.round(this.fine * this.unit * 0.5)));
     gl.uniform1f(u.uNear, NEAR);
     gl.uniform1f(u.uFar, FAR);
     this.bind(5, this.lut, u.uLut);
@@ -535,6 +539,7 @@ export class Renderer {
     const B = this.bloom;
     u = this.use(this.p.bright);
     this.bind(0, this.c.tex, u.uG);
+    gl.uniform1i(u.uStep, this.glow);
     this.full(B[0]);
     u = this.use(this.p.blur);
     const blur = (from, to, k) => {

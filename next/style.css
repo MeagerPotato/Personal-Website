@@ -330,6 +330,19 @@ html:not([data-view='home'], [data-view='plain']) #title {
 [data-view='map'] .name.station {
   font-size: 17px;
 }
+/* In a narrow window the galaxy is small, and so are its names: they need room beside its worlds. */
+@media (min-width: 821px) and (max-width: 1240px) {
+  [data-view='map'] .name {
+    font-size: 17px;
+  }
+  [data-view='map'] .name.sun {
+    font-size: 25px;
+  }
+  [data-view='map'] .name.moon,
+  [data-view='map'] .name.station {
+    font-size: 15px;
+  }
+}
 
 /* ---- landmarks: a small gold diamond on each ---- */
 .pin {

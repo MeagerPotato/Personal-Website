@@ -6,8 +6,8 @@ import { Scene } from './scene.js';
 export const recipeOf = async (file, again = '') =>
   (await import(`./worlds/${file}.js${again}`)).default;
 
-/** A slice at a time; what it returns goes to World.take(). */
-export function* paint(recipe, W = 512) {
+/** A slice at a time, on a map W wide; what it returns goes to World.take(). */
+export function* paint(recipe, W) {
   const S = new Scene(recipe),
     out = {};
   if (recipe.build) {
@@ -16,7 +16,8 @@ export function* paint(recipe, W = 512) {
   }
   if (recipe.surface) {
     out.map = yield* bake(recipe, W, W / 2, recipe.cloud ? S.spots : []);
-    out.far = small(out.map);
+    out.mid = small(out.map, 256);
+    out.far = small(out.map, 32, true);
     yield 1;
   }
   out.scenery = S.mesh.i.length ? S.mesh.pack() : null;

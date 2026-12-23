@@ -41,6 +41,14 @@ import {
   ease,
 } from './math.js';
 
+// How fine the picture is, from the best down: how wide a pixel is, in the page's own, and how many
+// samples stand side by side in one.
+const FINE = [
+  [1, 3],
+  [1, 2],
+  [1.5, 2],
+  [2.6, 2],
+];
 const tan = Math.tan(FOV / 2),
   START = 6,
   // Everything listens through this, so that plain() can switch the whole galaxy off.
@@ -57,7 +65,7 @@ class App {
       this.calm = still.matches;
     });
     this.t = START;
-    this.low = 0; // steps down in quality on a slow machine: 0, 1, 2
+    this.low = 0; // which of FINE; fit() decides
     this.map = { x: 0, v: 0 }; // 0 down among the planets, 1 on the star map
     this.worlds = {};
     this.queue = [];
@@ -82,7 +90,11 @@ class App {
     this.ui = new UI(this);
     this.input();
     on(window, 'hashchange', () => this.route());
-    on(window, 'resize', () => this.size());
+    on(window, 'resize', () => {
+      this.size();
+      this.fitted = false;
+      this.moved = performance.now();
+    });
     on(document, 'visibilitychange', () => this.sound.sleep(document.hidden));
     this.size();
     this.route(true);
@@ -114,7 +126,7 @@ class App {
     this.painted = [];
     if (window.still) return; // a clock stepped by hand waits for nobody
     try {
-      for (let i = navigator.hardwareConcurrency > 4 ? 2 : 1; i > 0; i--) {
+      for (let i = clamp((navigator.hardwareConcurrency || 2) >> 1, 1, 3); i > 0; i--) {
         const p = new Worker(new URL('./painter.js', import.meta.url), { type: 'module' });
         p.onmessage = ({ data }) => {
           const b = p.at;
@@ -162,7 +174,12 @@ class App {
       const p = this.painters.find((q) => !q.at);
       if (!p || !this.queue.length || performance.now() < this.rest) return;
       p.at = this.queue.shift();
-      p.postMessage({ id: p.at.id, file: p.at.world || p.at.id, again: againOf(p.at) });
+      p.postMessage({
+        id: p.at.id,
+        file: p.at.world || p.at.id,
+        again: againOf(p.at),
+        W: this.detail,
+      });
       return;
     }
     if (!this.job) {
@@ -170,7 +187,7 @@ class App {
       const b = this.queue.shift();
       this.busy = true;
       try {
-        this.job = { b, run: paint(await recipeOf(b.world || b.id, againOf(b))) };
+        this.job = { b, run: paint(await recipeOf(b.world || b.id, againOf(b)), this.detail) };
       } catch (e) {
         this.missed(b, e);
       }
@@ -207,12 +224,47 @@ class App {
     this.W = w;
     this.H = h;
     this.wide = w > 820 && w > h * 0.9;
-    // Our pixels are a 270th of the height; a tall narrow window gets finer ones.
-    this.cell = Math.max(
-      2,
-      Math.round((h * d) / ((this.wide ? 270 : 340) * (this.low ? 0.78 : 1))),
+    this.detail ||= this.wide ? 1024 : 512; // how wide the worlds' maps are, in texels
+    // Our pixels: as wide as one of the page's, however many of the screen's that is. Stars, orbit
+    // dots, outlines and glow keep their size in the window, whatever ours is.
+    this.cell = cellOf(this.low);
+    this.r.resize(
+      w,
+      h,
+      d,
+      this.cell,
+      FINE[this.low][1],
+      (h * d) / (this.wide ? 270 : 340) / this.cell,
     );
-    this.r.resize(w, h, d, this.cell, 4 - this.low);
+  }
+  /**
+   * The finest picture that this machine draws in `ms` a frame. It is measured: a few frames, each
+   * waited for, the quickest counts, and the rest follows from how many samples each step has.
+   */
+  fit(ms) {
+    const { gl } = this.r,
+      one = new Uint8Array(4),
+      samples = FINE.map(([, fine], i) => innerWidth * innerHeight * (fine / cellOf(i)) ** 2),
+      max = gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      d = devicePixelRatio || 1,
+      roomy = (i) =>
+        samples[i] * d * d < 17e6 &&
+        (Math.max(innerWidth, innerHeight) * d * FINE[i][1]) / cellOf(i) < max;
+    this.low = 0;
+    while (this.low < FINE.length - 1 && !roomy(this.low)) this.low++;
+    this.size();
+    let cost = 1e4;
+    for (let i = 0; i < 4 && (i < 2 || cost < 60); i++) {
+      const t = performance.now();
+      this.frame(1e-4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+      cost = Math.min(cost, performance.now() - t);
+    }
+    const now = samples[this.low];
+    while (this.low < FINE.length - 1 && (cost * samples[this.low]) / now > ms) this.low++;
+    this.size();
+    this.fitted = true;
+    return cost;
   }
   /** The address says what is open. */
   route(first = false) {
@@ -690,8 +742,7 @@ class App {
             e.R,
           );
         r.model({ mesh: this.relay, m, sun: sunFor(e), air: 0, lift: 0.6 });
-      } else if (w)
-        w.draw(r, t, sunFor(e), { lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2, far: few < 17 });
+      } else if (w) w.draw(r, t, sunFor(e), { lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2, few });
       else r.ball(this.plain(e, sunFor(e)));
     }
     r.shadowOn = !!main && ship.ring && ship.ring.id === main.b.id;
@@ -735,7 +786,10 @@ class App {
   beside(b, p, dt) {
     const s = project(this.r.vp, p),
       k = this.room(),
-      gone = this.view === 'home' && this.wide && s.x * this.W < k.x - k.r * 1.3;
+      gone =
+        this.view === 'home' &&
+        this.wide &&
+        s.x * this.W < Math.max(k.x - k.r * 1.3, this.ui.words() + 64);
     this.shy ||= {};
     const was = this.shy[b.id] ?? (gone ? 0 : 1);
     return (this.shy[b.id] = clamp(was + ((gone ? -1 : 1) * dt) / 0.45));
@@ -995,6 +1049,7 @@ class App {
   }
 }
 /** A browser remembers a module that failed: ask for it by another name. */
+const cellOf = (i) => Math.max(1, Math.round((devicePixelRatio || 1) * FINE[i][0]));
 const againOf = (b) => (b.missed ? '?' + b.missed : '');
 const add3 = (a, b, y = 0, c = [0, 0, 0]) => [
   a[0] + b[0] + c[0],
@@ -1002,8 +1057,11 @@ const add3 = (a, b, y = 0, c = [0, 0, 0]) => [
   a[2] + b[2] + c[2],
 ];
 
-/** P shows how many pictures a second the screen really gets, and the longest wait for one. */
-function meter() {
+/**
+ * P shows how many pictures a second the screen really gets, and the longest wait for one. Returns a
+ * function to call with the length of every frame, which gives the shortest usual one so far.
+ */
+function meter(app) {
   const el = document.createElement('output');
   el.id = 'rate';
   el.hidden = true;
@@ -1014,15 +1072,18 @@ function meter() {
   });
   let n = 0,
     sum = 0,
-    worst = 0;
+    worst = 0,
+    beat = 17;
   return (ms) => {
     n++;
     sum += ms;
     worst = Math.max(worst, ms);
-    if (sum < 500) return;
+    if (sum < 500) return beat;
+    beat = clamp(sum / n, 6, beat);
     if (!el.hidden)
-      el.textContent = `${Math.round((n * 1000) / sum)} a second, longest wait ${Math.round(worst)} ms`;
+      el.textContent = `${Math.round((n * 1000) / sum)} a second, longest wait ${Math.round(worst)} ms, picture ${4 - app.low} of 4`;
     n = sum = worst = 0;
+    return beat;
   };
 }
 
@@ -1056,21 +1117,29 @@ async function start() {
   document.documentElement.dataset.ready = '';
   let last = performance.now(),
     slow = 0;
-  const rate = meter();
+  const rate = meter(app);
+  if (!window.still) app.fit(6);
   app.r.fade = 1;
   const loop = (now) => {
     requestAnimationFrame(loop);
     const ms = now - last;
     last = now;
     if (document.hidden || !innerWidth || !innerHeight) return;
-    rate(ms);
+    const beat = rate(ms);
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
     if (app.painting) app.build(app.ship.trip ? 2 : 3);
     else for (const p of app.painters.splice(0)) p.terminate();
-    // A slow machine gets fewer, larger pixels.
-    slow = app.painting ? 0 : slow + ((ms > 26 ? 1 : 0) - slow) * 0.02;
-    if (slow > 0.7 && app.low < 2 && now > 9000) {
+    // Measured again once everything is painted and whenever the window has changed; and one step
+    // down for a machine that still cannot keep up.
+    const busy = app.ship.trip || app.hold || app.press || app.spin;
+    if (!app.fitted && !app.painting && !busy && now > (app.moved || 0) + 600) {
+      app.fit(clamp(beat * 0.6, 4.5, 10));
+      slow = 0;
+      last = performance.now();
+    }
+    slow = app.painting ? 0 : slow + ((ms > Math.max(20, beat * 1.6) ? 1 : 0) - slow) * 0.03;
+    if (slow > 0.4 && app.low < FINE.length - 1) {
       app.low++;
       slow = 0;
       app.size();

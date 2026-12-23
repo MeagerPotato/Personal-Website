@@ -65,24 +65,31 @@ export function* bake(world, W, H, spots = [], rowsPerStep = 8) {
   }
   return { W, H, a, b };
 }
-/** The same map for a world seen small: one colour for every patch, whichever covers most of it. */
-export function small({ W, H, a }, k = 16) {
-  const w = W / k,
+/**
+ * The same map `w` wide, for a world seen smaller: one colour for every patch, whichever covers most
+ * of it. `plain`: only a few pixels across, so softer, and without lamps and glints.
+ */
+export function small({ W, H, a }, w, plain) {
+  const k = W / w,
     h = H / k,
+    skip = Math.max(1, k >> 3),
     out = new Uint8Array(w * h * 4);
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const seen = new Map();
-      for (let y = 0; y < k; y += 2)
-        for (let x = 0; x < k; x += 2) {
-          const o = ((j * k + y) * W + i * k + x) * 4,
-            e = seen.get(a[o]) || [0, 0];
+      for (let y = 0; y < k; y += skip)
+        for (let x = 0; x < k; x += skip) {
+          const o = ((j * k + y) * W + i * k + x) * 4;
+          let e = seen.get(a[o]);
+          if (!e) seen.set(a[o], (e = [0, 0, 0, 0]));
           e[0]++;
-          e[1] += a[o + 1];
-          seen.set(a[o], e);
+          for (let c = 1; c < 4; c++) e[c] += a[o + c];
         }
-      const [row, [n, tone]] = [...seen].reduce((p, e) => (e[1][0] > p[1][0] ? e : p));
-      out.set([row, 128 + (tone / n - 128) * 0.5, 0, 0], (j * w + i) * 4);
+      const [row, [n, tone, glow, wet]] = [...seen].reduce((p, e) => (e[1][0] > p[1][0] ? e : p));
+      out.set(
+        plain ? [row, 128 + (tone / n - 128) * 0.5, 0, 0] : [row, tone / n, glow / n, wet / n],
+        (j * w + i) * 4,
+      );
     }
   return { W: w, H: h, a: out };
 }

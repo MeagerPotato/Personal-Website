@@ -35,7 +35,7 @@ export class World {
     this.ready = false;
   }
   /** Onto the graphics card: `done` is what paint.js made of the recipe. */
-  take(r, { map, far, scenery, movers }) {
+  take(r, { map, mid, far, scenery, movers }) {
     const S = new Scene(this.recipe);
     if (this.recipe.build) this.recipe.build(S); // where its landmarks are and how things move
     if (map) {
@@ -43,6 +43,7 @@ export class World {
         a: r.image(map.W, map.H, map.a, { repeat: true }),
         b: r.image(map.W, map.H, map.b, { repeat: true, linear: true }),
       };
+      this.mid = { a: r.image(mid.W, mid.H, mid.a, { repeat: true }), b: this.tex.b };
       this.far = { a: r.image(far.W, far.H, far.a, { repeat: true }), b: r.level };
     }
     this.spots = S.spots;
@@ -98,21 +99,21 @@ export class World {
       r = (this.R + h) * this.scale;
     return [0, 1, 2].map((k) => this.pos[k] + (x[k] * n[0] + y[k] * n[1] + z[k] * n[2]) * r);
   }
-  /** `far`: only a few pixels across, so its largest shapes and nothing on it. */
-  draw(r, t, sun, { lod = 0, far = false } = {}) {
+  /** `few`: how many pixels its half is across. With very few, its largest shapes and nothing on it. */
+  draw(r, t, sun, { lod = 0, few = 1e3 } = {}) {
     if (!this.ready) return;
     const c = this.recipe,
       cloud = (c.cloud || 0) * (1 - (this.held || 0)), // the clouds part when we look closer
       R = this.R * this.scale,
       base = { sun, mid: this.pos, R, air: c.air ?? 0.8, amb: c.amb };
-    if (far && c.surface)
+    if (few < 17 && c.surface)
       return r.ball({ ...base, R: this.R, m: this.m, tex: this.far, amb: 1.7, lod });
     if (c.surface)
       r.ball({
         ...base,
         R: this.R,
         m: this.m,
-        tex: this.tex,
+        tex: few < 54 ? this.mid : this.tex,
         relief: c.relief ?? 1,
         cloud,
         cloudTurn: t * 0.0016,

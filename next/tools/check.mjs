@@ -55,6 +55,12 @@ async function open(hash, options = {}) {
     await page.waitForFunction(() => 'ready' in document.documentElement.dataset, null, {
       timeout: 60_000,
     });
+  // Where the picture is drawn without a graphics card, its largest pixels will do.
+  if (!options.plain && !options.init)
+    await page.evaluate(() => {
+      window.app.low = 3;
+      window.app.size();
+    });
   const step = (sec) =>
     page.evaluate(async (sec) => {
       await new Promise((go) => setTimeout(go, 20));
