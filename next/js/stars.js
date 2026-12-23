@@ -23,13 +23,15 @@ export function stars(r, n = 1500, seed = 12) {
   }
   return r.fill(d);
 }
-/** The same block as lines, for `renderer.streaks`: both ends of each star. */
+/** The same block as lines, for `renderer.streaks`: two triangles each. A corner is 2 x end + side. */
 export function streaks(r, stars) {
   const n = stars.data.length / 8,
-    d = r.dots(n * 2);
-  for (let i = 0; i < n * 2; i++) {
-    d.data.set(stars.data.subarray((i >> 1) * 8, (i >> 1) * 8 + 8), i * 8);
-    d.data[i * 8 + 3] = i & 1;
+    corners = [0, 3, 1, 0, 2, 3],
+    d = r.dots(n * 6);
+  for (let i = 0; i < n * 6; i++) {
+    const k = Math.floor(i / 6) * 8;
+    d.data.set(stars.data.subarray(k, k + 8), i * 8);
+    d.data[i * 8 + 3] = corners[i % 6];
   }
   return r.fill(d);
 }

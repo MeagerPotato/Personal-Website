@@ -344,8 +344,10 @@ export class Renderer {
       gl.uniform3fv(l.uEye, this.eye);
       gl.uniform3fv(l.uPull, pull);
       gl.uniform1f(l.uTile, 420);
+      gl.uniform1f(l.uUnit, this.unit);
+      gl.uniform2f(l.uRes, this.w, this.h);
       gl.bindVertexArray(streaks.vao);
-      gl.drawArrays(gl.LINES, 0, streaks.n);
+      gl.drawArrays(gl.TRIANGLES, 0, streaks.n);
     }
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.g.fbo);

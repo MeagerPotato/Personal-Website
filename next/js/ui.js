@@ -44,7 +44,7 @@ export class UI {
       $('#names').append(el);
       return { b, el, on: false };
     });
-    this.order = [...this.labels].sort((a, b) => rank(a.b) - rank(b.b)); // who chooses a place first
+    this.order = [...this.labels];
     this.fill();
     this.pins = [];
     document.fonts?.ready.then(() => {
@@ -315,6 +315,9 @@ export class UI {
       y1 = H - (view === 'fly' ? 84 : room.bottom); // clear of the hint and the Map key
     const flying = view === 'fly' && !app.ship.trip,
       map = view === 'map' && app.map.x > 0.85;
+    // Who chooses a place first. In a low window there is not room for all: there the systems do.
+    if (this.low !== (this.low = H < 500))
+      this.order.sort((a, b) => rank(a.b, this.low) - rank(b.b, this.low));
     for (const l of this.order) {
       const e = by.get(l.b),
         far = l.b.kind === 'sun' ? 620 : l.b.kind === 'planet' ? 330 : 150;
@@ -374,7 +377,8 @@ export class UI {
           tries.push([e.x, e.y - reach - l.h - 6], [e.x, e.y + reach + 6]);
         }
         // Where it was, if that will still do; else the first free place. On the map a system or a
-        // planet always gets its name: with no place free, where it hides the least of a neighbour.
+        // planet gets its name even with no place free: where it hides the least of a neighbour, but
+        // never over another name.
         const all = map ? tries.length : flying ? 2 : 1,
           must = map && (l.b.kind === 'sun' || l.b.kind === 'planet');
         let x,
@@ -503,7 +507,7 @@ export class UI {
     this.root.toggleAttribute('data-trip', !!app.ship.trip);
   }
 }
-const rank = (b) => ({ planet: 0, sun: 1, station: 2, moon: 3 })[b.kind];
+const rank = (b, low) => ({ planet: 0, sun: low ? -1 : 1, station: 2, moon: 3 })[b.kind];
 /** Its middle is behind something nearer. */
 const covered = (app, e) =>
   app.seen.some((q) => q !== e && q.on && q.d < e.d && Math.hypot(e.x - q.x, e.y - q.y) < q.px);

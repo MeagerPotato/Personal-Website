@@ -44,11 +44,17 @@ import {
 // How fine the picture is, from the best down: how wide a pixel is, in the page's own, and how many
 // samples stand side by side in one.
 const FINE = [
+  [0.5, 2],
   [1, 3],
   [1, 2],
   [1.5, 2],
   [2.6, 2],
 ];
+/** The same on this screen, in its own pixels. Each step has fewer samples than the one before. */
+const stepsOf = (dpr) =>
+  FINE.map(([w, fine]) => ({ cell: Math.max(1, Math.round(dpr * w)), fine })).filter((s, i, all) =>
+    all.slice(i + 1).every((q) => q.fine / q.cell < s.fine / s.cell),
+  );
 const tan = Math.tan(FOV / 2),
   START = 6,
   // Everything listens through this, so that plain() can switch the whole galaxy off.
@@ -65,7 +71,7 @@ class App {
       this.calm = still.matches;
     });
     this.t = START;
-    this.low = 0; // which of FINE; fit() decides
+    this.low = 0; // which step of how fine it is, 0 the best; fit() decides
     this.map = { x: 0, v: 0 }; // 0 down among the planets, 1 on the star map
     this.worlds = {};
     this.queue = [];
@@ -92,7 +98,6 @@ class App {
     on(window, 'hashchange', () => this.route());
     on(window, 'resize', () => {
       this.size();
-      this.fitted = false;
       this.moved = performance.now();
     });
     on(document, 'visibilitychange', () => this.sound.sleep(document.hidden));
@@ -224,47 +229,49 @@ class App {
     this.W = w;
     this.H = h;
     this.wide = w > 820 && w > h * 0.9;
-    this.detail ||= this.wide ? 1024 : 512; // how wide the worlds' maps are, in texels
-    // Our pixels: as wide as one of the page's, however many of the screen's that is. Stars, orbit
-    // dots, outlines and glow keep their size in the window, whatever ours is.
-    this.cell = cellOf(this.low);
-    this.r.resize(
-      w,
-      h,
-      d,
-      this.cell,
-      FINE[this.low][1],
-      (h * d) / (this.wide ? 270 : 340) / this.cell,
-    );
+    // How wide the worlds' maps are, in texels: by the screen, for the window may grow later.
+    this.detail ||= Math.min(screen.width, screen.height) > 600 ? 1024 : 512;
+    this.fitted = false;
+    this.dpr = d;
+    this.steps = stepsOf(d);
+    this.fine(this.low);
+  }
+  /** Take a step of how fine it is. Clears the picture: draw a frame right after. */
+  fine(i) {
+    this.low = Math.min(i, this.steps.length - 1);
+    // Stars, orbit dots, outlines and glow keep their size in the window, whatever a pixel is.
+    const { cell, fine } = this.steps[this.low],
+      { W, H, dpr } = this;
+    this.cell = cell;
+    this.r.resize(W, H, dpr, cell, fine, (H * dpr) / (this.wide ? 270 : 340) / cell);
   }
   /**
-   * The finest picture that this machine draws in `ms` a frame. It is measured: a few frames, each
-   * waited for, the quickest counts, and the rest follows from how many samples each step has.
+   * The finest picture that this machine draws in `ms` a frame, from step `i` down. It is measured:
+   * a few frames at each step, each waited for, and the quickest counts.
    */
-  fit(ms) {
+  fit(ms, i = 0) {
     const { gl } = this.r,
+      { W, H, dpr, steps } = this,
       one = new Uint8Array(4),
-      samples = FINE.map(([, fine], i) => innerWidth * innerHeight * (fine / cellOf(i)) ** 2),
-      max = gl.getParameter(gl.MAX_TEXTURE_SIZE),
-      d = devicePixelRatio || 1,
-      roomy = (i) =>
-        samples[i] * d * d < 17e6 &&
-        (Math.max(innerWidth, innerHeight) * d * FINE[i][1]) / cellOf(i) < max;
-    this.low = 0;
-    while (this.low < FINE.length - 1 && !roomy(this.low)) this.low++;
-    this.size();
-    let cost = 1e4;
-    for (let i = 0; i < 4 && (i < 2 || cost < 60); i++) {
-      const t = performance.now();
-      this.frame(1e-4);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
-      cost = Math.min(cost, performance.now() - t);
+      max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    for (; ; i++) {
+      const last = i >= steps.length - 1,
+        s = steps[last ? steps.length - 1 : i],
+        k = (dpr * s.fine) / s.cell; // samples to one of the page's pixels, a side
+      if (!last && (W * H * k * k > 17e6 || Math.max(W, H) * k > max)) continue;
+      this.fine(i);
+      let cost = 1e4;
+      for (let n = 0; n < 4 && (n < 2 || cost < 60); n++) {
+        const t = performance.now();
+        this.frame(1e-4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+        cost = Math.min(cost, performance.now() - t);
+      }
+      if (last || cost <= ms) break;
+      if (cost > ms * 3) i++; // the next step would not do either
     }
-    const now = samples[this.low];
-    while (this.low < FINE.length - 1 && (cost * samples[this.low]) / now > ms) this.low++;
-    this.size();
+    this.budget = ms;
     this.fitted = true;
-    return cost;
   }
   /** The address says what is open. */
   route(first = false) {
@@ -715,7 +722,7 @@ class App {
     for (const e of seen) {
       if (!e.on) continue;
       // Our pixels across half of it: with few of them, only its largest shapes.
-      const few = (e.px * (devicePixelRatio || 1)) / this.cell;
+      const few = (e.px * this.dpr) / this.cell;
       if (e.b.kind === 'sun') {
         const m = compose(
           e.p,
@@ -730,7 +737,7 @@ class App {
         continue;
       }
       const w = this.worlds[e.b.id];
-      if (e.b.kind === 'station' && (!w || few < 9)) {
+      if (e.b.kind === 'station' && (!w || few < 9 || e.px < 9)) {
         const c = Math.cos(t * 0.2 + e.b.seed) * 0.5,
           m = compose(
             e.p,
@@ -742,7 +749,12 @@ class App {
             e.R,
           );
         r.model({ mesh: this.relay, m, sun: sunFor(e), air: 0, lift: 0.6 });
-      } else if (w) w.draw(r, t, sunFor(e), { lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2, few });
+      } else if (w)
+        w.draw(r, t, sunFor(e), {
+          lod: e.px > 110 ? 0 : e.px > 34 ? 1 : 2,
+          few,
+          bare: e.px < 30, // so small, houses and trees are only specks that flicker
+        });
       else r.ball(this.plain(e, sunFor(e)));
     }
     r.shadowOn = !!main && ship.ring && ship.ring.id === main.b.id;
@@ -1049,7 +1061,6 @@ class App {
   }
 }
 /** A browser remembers a module that failed: ask for it by another name. */
-const cellOf = (i) => Math.max(1, Math.round((devicePixelRatio || 1) * FINE[i][0]));
 const againOf = (b) => (b.missed ? '?' + b.missed : '');
 const add3 = (a, b, y = 0, c = [0, 0, 0]) => [
   a[0] + b[0] + c[0],
@@ -1081,7 +1092,7 @@ function meter(app) {
     if (sum < 500) return beat;
     beat = clamp(sum / n, 6, beat);
     if (!el.hidden)
-      el.textContent = `${Math.round((n * 1000) / sum)} a second, longest wait ${Math.round(worst)} ms, picture ${4 - app.low} of 4`;
+      el.textContent = `${Math.round((n * 1000) / sum)} a second, longest wait ${Math.round(worst)} ms, picture ${app.steps.length - app.low} of ${app.steps.length}`;
     n = sum = worst = 0;
     return beat;
   };
@@ -1116,9 +1127,9 @@ async function start() {
   window.app = app;
   document.documentElement.dataset.ready = '';
   let last = performance.now(),
-    slow = 0;
+    slow = 0, // the share of late frames lately
+    rest = 0;
   const rate = meter(app);
-  if (!window.still) app.fit(6);
   app.r.fade = 1;
   const loop = (now) => {
     requestAnimationFrame(loop);
@@ -1126,24 +1137,28 @@ async function start() {
     last = now;
     if (document.hidden || !innerWidth || !innerHeight) return;
     const beat = rate(ms);
+    // How fine the picture can be is measured at once, again when everything is painted, and
+    // whenever the window has changed. While frames come late it is measured with less time to
+    // spend; if it is not the drawing that is late, it stays as it is.
+    // Not every change comes with an event: another screen, or a window that had no size at first.
+    if (devicePixelRatio !== app.dpr || innerWidth !== app.W || innerHeight !== app.H) app.size();
+    slow = app.painting ? 0 : slow + ((ms > Math.max(20, beat * 1.6) ? 1 : 0) - slow) * 0.012;
+    const still = !app.painting && !(app.ship.trip || app.hold || app.press || app.spin);
+    if (!app.budget) {
+      app.fit(6);
+      app.fitted = !app.painting;
+    } else if (still && !app.fitted && now > (app.moved || 0) + 600) {
+      app.fit(clamp(beat * 0.6, 4.5, 10));
+      slow = 0;
+    } else if (still && slow > 0.15 && now > rest && app.low < app.steps.length - 1) {
+      app.fit(Math.max(4.5, app.budget * 0.7), app.low);
+      slow = 0;
+      rest = app.budget > 4.5 ? 0 : now + 20_000;
+    }
     app.r.fade = Math.max(0, app.r.fade - ms / 700);
     app.frame(clamp(ms / 1000, 0.001, 0.05));
     if (app.painting) app.build(app.ship.trip ? 2 : 3);
     else for (const p of app.painters.splice(0)) p.terminate();
-    // Measured again once everything is painted and whenever the window has changed; and one step
-    // down for a machine that still cannot keep up.
-    const busy = app.ship.trip || app.hold || app.press || app.spin;
-    if (!app.fitted && !app.painting && !busy && now > (app.moved || 0) + 600) {
-      app.fit(clamp(beat * 0.6, 4.5, 10));
-      slow = 0;
-      last = performance.now();
-    }
-    slow = app.painting ? 0 : slow + ((ms > Math.max(20, beat * 1.6) ? 1 : 0) - slow) * 0.03;
-    if (slow > 0.4 && app.low < FINE.length - 1) {
-      app.low++;
-      slow = 0;
-      app.size();
-    }
   };
   if (window.still) return;
   requestAnimationFrame(loop);

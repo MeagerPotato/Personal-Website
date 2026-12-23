@@ -58,7 +58,7 @@ async function open(hash, options = {}) {
   // Where the picture is drawn without a graphics card, its largest pixels will do.
   if (!options.plain && !options.init)
     await page.evaluate(() => {
-      window.app.low = 3;
+      window.app.low = 9;
       window.app.size();
     });
   const step = (sec) =>

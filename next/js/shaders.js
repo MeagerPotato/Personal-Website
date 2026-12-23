@@ -61,15 +61,16 @@ vec4 paint(vec2 uv){
   ivec2 p = ivec2(floor(q));
   vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
   vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+  // Each ground votes for itself, and so does each kind of light on it (none, a lamp, always lit).
   vec4 sum[4] = vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0)); vec4 n = vec4(0.0), id = vec4(-1.0);
   for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
     vec4 t = texelFetch(uA, ivec2((p.x + i - 1 + size.x) % size.x, clamp(p.y + j - 1, 0, size.y - 1)), 0);
-    float w = wx[i] * wy[j];
-    for (int k = 0; k < 4; k++) if (id[k] == t.r || id[k] < 0.0) { id[k] = t.r; n[k] += w; sum[k] += t * w; break; }
+    float w = wx[i] * wy[j], me = floor(t.r * 255.0 + 0.5) + 256.0 * floor(t.b * 2.0 + 0.5);
+    for (int k = 0; k < 4; k++) if (id[k] == me || id[k] < 0.0) { id[k] = me; n[k] += w; sum[k] += t * w; break; }
   }
   int k = 0;
   for (int i = 1; i < 4; i++) if (n[i] > n[k]) k = i;
-  return vec4(id[k], sum[k].yzw / n[k]);
+  return sum[k] / n[k];
 }
 void main(){
   vec3 n = normalize(vN);
@@ -257,16 +258,24 @@ void main(){
 }`;
 // The same stars at speed: each one a line as long as the way we came in a moment.
 export const STREAK_VS = `
-layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz end | row tone glow phase
-uniform mat4 uVP; uniform vec3 uEye, uPull; uniform float uTile;
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; // xyz corner | row tone glow phase
+uniform mat4 uVP; uniform vec3 uEye, uPull; uniform vec2 uRes; uniform float uTile, uUnit;
 flat out int vRow; out vec2 vTone;
 void main(){
   vec3 p = uEye + (fract((aP.xyz * uTile - uEye) / uTile + 0.5) - 0.5) * uTile;
   float d = length(p - uEye), k = smoothstep(uTile * 0.5, uTile * 0.3, d);
-  gl_Position = uVP * vec4(p + uPull * aP.w * (0.5 + aQ.w), 1.0);
+  // A line as wide as a small star: its two ends, cut where it passes the eye, and a step to the side.
+  float end = floor(aP.w / 2.0), near = 0.5;
+  vec4 a = uVP * vec4(p, 1.0), b = uVP * vec4(p + uPull * (0.5 + aQ.w), 1.0), c = a, e = b;
+  if (a.w < near) c = mix(a, b, (near - a.w) / (b.w - a.w));
+  if (b.w < near) e = mix(b, a, (near - b.w) / (a.w - b.w));
+  vec2 way = (e.xy / e.w - c.xy / c.w) * uRes;
+  way /= max(length(way), 1e-3);
+  gl_Position = end > 0.5 ? e : c;
+  gl_Position.xy += vec2(-way.y, way.x) * (mod(aP.w, 2.0) * 2.0 - 1.0) * max(uUnit, 1.0) / uRes * gl_Position.w;
   vRow = int(aQ.x);
-  vTone = vec2(aQ.y + 1.2, k * (1.0 - aP.w));
-  if (k < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vTone = vec2(aQ.y + 1.2, k * (1.0 - end));
+  if (k < 0.02 || max(a.w, b.w) < near) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const STREAK_FS = `flat in int vRow; in vec2 vTone; out vec4 o; void main(){ o = vec4(ink(vRow, vTone.x, 1.0), 0.3) * vTone.y; }`;
 
