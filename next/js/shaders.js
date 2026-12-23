@@ -124,10 +124,12 @@ void main(){
   // Thicker cloud stands higher: lean its light by how fast it thickens.
   float cx = textureLod(uClouds, uv + vec2(0.006, 0.0), 0.0).r - c, cy = textureLod(uClouds, uv + vec2(0.0, 0.012), 0.0).r - c;
   vec3 east = normalize(vec3(n.z, 0.0, -n.x) + 1e-5), north = cross(n, east);
-  vec3 N = normalize(mat3(uM) * (n - east * cx * 5.0 - north * cy * 5.0));
+  vec3 N = normalize(mat3(uM) * (n - east * cx * 3.4 - north * cy * 3.4));
   float d = day(up, L);
   float rim = pow(1.0 - max(dot(up, V), 0.0), 2.6);
-  o = pack(uRow, uAmb + 0.3 + max(dot(N, L), 0.0) * d * 5.2 - 0.9 * (1.0 - smoothstep(0.0, 0.05, e)) * d, 0.0, uAir * rim * d);
+  // White on top, one soft shade underneath: anything more and it looks like rock.
+  float lit = smoothstep(0.12, 0.62, dot(N, L));
+  o = pack(uRow, uAmb + 0.3 + d * (4.0 + 1.9 * lit), 0.0, uAir * rim * d);
 }`;
 
 // ---- the air round a world, added to whatever is behind it ----

@@ -46,6 +46,7 @@ export class UI {
     this.order = [...this.labels].sort((a, b) => rank(a.b) - rank(b.b));
     this.fill();
     this.pins = [];
+    document.fonts?.ready.then(() => this.labels.forEach((l) => (l.w = l.h = 0)));
     $('#close').addEventListener('click', () => app.go('fly'));
     this.prompt.addEventListener('click', () => this.near && app.open(this.near));
     $('#sound').addEventListener('click', () => {
@@ -108,6 +109,7 @@ export class UI {
       this.flown = 9;
     }
     this.room = null;
+    for (const l of this.labels) l.w = l.h = 0; // sizes differ from view to view
     this.ready = true; // from here on a new page takes the focus
   }
   /** Nearly there: now the page. */
@@ -235,7 +237,9 @@ export class UI {
       let on =
         e.on &&
         e.w > 0 &&
-        (map || (flying && e.d < far && e.px > 5) || (app.hot === l.b && view !== 'home'));
+        ((map && (app.wide || l.b.kind === 'sun' || l.b.id === 'about')) ||
+          (flying && e.d < far && e.px > 5) ||
+          (app.hot === l.b && view !== 'home'));
       if (
         view === 'at' &&
         l.b.id !== app.id &&
@@ -258,14 +262,21 @@ export class UI {
           [e.x, e.y - r - l.h],
           [e.x + r + l.w / 2, e.y - l.h / 2],
           [e.x - r - l.w / 2, e.y - l.h / 2],
+          [e.x + r * 0.7 + l.w / 2, e.y + r * 0.6],
+          [e.x - r * 0.7 - l.w / 2, e.y + r * 0.6],
+          [e.x + r * 0.7 + l.w / 2, e.y - r * 0.6 - l.h],
+          [e.x - r * 0.7 - l.w / 2, e.y - r * 0.6 - l.h],
         ];
         let x,
           y,
           box,
           k = 0;
         on = false;
-        for (; k < (map ? 4 : 1) && !on; k++) {
-          [x, y] = tries[map ? (k + (l.side || 0)) % 4 : 0].map(Math.round);
+        // Systems and planets always get a name on the map, if need be over a neighbour.
+        const all = map ? 8 : 1,
+          must = map && (l.b.kind === 'sun' || l.b.kind === 'planet') ? 8 : 0;
+        for (; k < all + must && !on; k++) {
+          [x, y] = tries[map ? (k + (l.side || 0)) % 8 : 0].map(Math.round);
           box = [x - l.w / 2 - 3, y - 1, x + l.w / 2 + 3, y + l.h + 1];
           on =
             box[0] > x0 &&
@@ -275,6 +286,7 @@ export class UI {
             !boxes.some((q) => q[0] < box[2] && q[2] > box[0] && q[1] < box[3] && q[3] > box[1]) &&
             !(
               map &&
+              k < all &&
               app.seen.some(
                 (q) =>
                   q !== e &&
@@ -284,7 +296,7 @@ export class UI {
               )
             );
         }
-        if (on && map) l.side = (k - 1 + (l.side || 0)) % 4;
+        if (on && map) l.side = (k - 1 + (l.side || 0)) % 8;
         if (!on && hot) {
           [x, y] = tries[0].map(Math.round);
           box = [x, y, x, y];

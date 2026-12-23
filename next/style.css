@@ -559,7 +559,7 @@ html:not([data-view='home']) #title {
   grid-template-columns: 96px 1fr;
   gap: 12px;
 }
-#page header + section {
+#page :is(header, .keys) + section {
   margin-top: 20px;
 }
 .cv > li + li {

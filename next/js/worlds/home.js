@@ -58,7 +58,7 @@ export default {
   tilt: 21,
   day: 60,
   precess: 80,
-  cloud: 0.27,
+  cloud: 0.29,
   sway: 0.05,
   surface(n, s) {
     let v = fbm(n, 1.7, 3, 4) * 0.66 - 0.13;

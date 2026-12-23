@@ -1,7 +1,7 @@
 // One world on the graphics card: its painted ball, its scenery, and how it turns.
 import { bake } from './bake.js';
 import { Scene } from './scene.js';
-import { RAD, spin, mul, compose, norm, cross } from './math.js';
+import { RAD, spin, mul, compose, norm, cross, sub } from './math.js';
 
 export class World {
   constructor(recipe) {
@@ -49,6 +49,13 @@ export class World {
     this.axes = [x, y, cross(x, y)];
     this.m = compose(this.pos, this.axes, this.scale);
     return this;
+  }
+  /** How much further to turn so that place n faces `yaw` at time t. */
+  facing(n, yaw, t) {
+    this.turn(t);
+    const p = sub(this.place(n), this.pos),
+      d = yaw - Math.atan2(p[0], p[2]);
+    return Math.atan2(Math.sin(d), Math.cos(d));
   }
   /** A place on the ball (unit vector) in the world. */
   place(n, h = 0) {

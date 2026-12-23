@@ -89,7 +89,7 @@ export default {
   tilt: 17,
   day: 66,
   precess: 96,
-  cloud: 0.1,
+  cloud: 0,
   air: 0.75,
   sway: 0.05,
   surface(n, s) {

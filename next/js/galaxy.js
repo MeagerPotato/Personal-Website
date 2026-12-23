@@ -256,7 +256,7 @@ BODIES.forEach((b, i) => {
 });
 
 /** How much larger things are drawn on the star map, so that a planet is still a planet from there. */
-const BIG = { planet: 2.5, moon: 2, station: 2.8, sun: 1.35 };
+const BIG = { planet: 2.9, moon: 2.3, station: 3, sun: 1.55 };
 export const sizeOf = (b, map) => 1 + (BIG[b.kind] - 1) * map;
 
 /** Where body b is at time t. `map` (0..1) spreads moons out with the size their planet is drawn at. */

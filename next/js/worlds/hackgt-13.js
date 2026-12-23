@@ -34,7 +34,7 @@ export default {
   tilt: 24,
   day: 72,
   precess: 80,
-  cloud: 0.07,
+  cloud: 0,
   air: 0.85,
   sway: 0.04,
   lamp: 'cyan',

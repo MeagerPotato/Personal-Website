@@ -2,7 +2,7 @@
 import { program, texture, target, dropTarget, upload, FULLSCREEN } from './gl.js';
 import * as S from './shaders.js';
 import { ROWS, TONES, M, SPACE_NAMES, table } from './palette.js';
-import { fbm } from './noise.js';
+import { rng } from './noise.js';
 import { perspective, ortho, lookAt, mul, sub, norm, cross, mad, len, add, mulS } from './math.js';
 
 const SPACE0 = M['space_' + SPACE_NAMES[0]];
@@ -103,21 +103,42 @@ export class Renderer {
   cloudMap() {
     const W = 256,
       H = 128,
-      d = new Uint8Array(W * H);
+      d = new Uint8Array(W * H),
+      k = rng(21),
+      puffs = [];
+    // Each cloud is a row of round puffs along the wind: large in the middle, small at the ends.
+    for (let i = 0; i < 46; i++) {
+      const y = k() * 1.7 - 0.85,
+        lon = i * 2.4 + k(),
+        n = 3 + Math.floor(k() * 4),
+        size = 0.13 + k() * k() * 0.17,
+        strong = 0.74 + 0.26 * k(); // weak ones only show on a cloudy world
+      for (let j = 0; j < n; j++) {
+        const at = (j - (n - 1) / 2) / n,
+          a = lon + (at * n * size * 0.62) / Math.sqrt(1 - y * y),
+          up = y + (k() - 0.5) * size * 0.5,
+          c = Math.sqrt(1 - up * up);
+        puffs.push([
+          c * Math.sin(a),
+          up,
+          c * Math.cos(a),
+          size * (1.1 - 1.7 * at * at - 0.35 * k()),
+          strong,
+        ]);
+      }
+    }
     for (let j = 0; j < H; j++)
       for (let i = 0; i < W; i++) {
         const lat = ((j + 0.5) / H - 0.5) * Math.PI,
           lon = ((i + 0.5) / W) * 2 * Math.PI,
-          c = Math.cos(lat);
-        // Stretched along the wind, with a little curl in it.
-        const w = fbm([c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)], 2, 2, 3) * 0.5;
-        const n = fbm(
-          [c * Math.sin(lon + w), Math.sin(lat) * 1.35 + w, c * Math.cos(lon + w)],
-          3.1,
-          2,
-          9,
-        );
-        d[j * W + i] = Math.max(0, Math.min(255, 128 + n * 330));
+          c = Math.cos(lat),
+          p = [c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)];
+        let v = 0;
+        for (const q of puffs) {
+          const l = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / q[3];
+          if (l < 2) v = Math.max(v, (1 - l / 2) * q[4]);
+        }
+        d[j * W + i] = v * 255;
       }
     return texture(this.gl, W, H, d, { format: 'R8', linear: true, repeat: true });
   }

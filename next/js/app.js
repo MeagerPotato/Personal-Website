@@ -18,6 +18,7 @@ import {
   mix,
   norm,
   sub,
+  dot,
   len,
   mad,
   mulS,
@@ -115,7 +116,11 @@ class App {
     this.W = w;
     this.H = h;
     this.wide = w > 820 && w > h * 0.9;
-    this.cell = Math.max(2, Math.round((h * d) / (this.low ? 210 : 270)));
+    // Our pixels are a 270th of the height; a tall narrow window gets finer ones.
+    this.cell = Math.max(
+      2,
+      Math.round((h * d) / ((this.wide ? 270 : 340) * (this.low ? 0.78 : 1))),
+    );
     this.r.resize(w, h, d, this.cell, this.low ? 2 : 3);
   }
   /** The address says what is open. */
@@ -150,11 +155,12 @@ class App {
       this.sound.go(this.ship.trip.long);
     } else if (view === 'fly' && was !== 'fly') {
       const from = BODY[here || (this.ship.trip && this.ship.trip.id) || 'about'];
-      this.away = { b: this.ahead(from), left: 1.7 };
+      this.away = { b: this.ahead(from), left: 2.4 };
       this.ship.trip = this.ship.ring = null;
       if (first) this.cut = true;
     }
     if (view === 'map' && this.calm) this.cut = true;
+    this.meet = to ? { id: to, k: 0 } : null; // turn it so that its best side faces us
     this.far = !!this.ship.trip; // on the way: the page waits until we are nearly there
     this.ui.open(view, id, this.far);
     const w = id && this.worlds[id];
@@ -213,7 +219,7 @@ class App {
     let done = 1;
     if (ship.trip) done = ship.follow(t, dt, this.solid(t));
     else if (ship.ring) ship.circle(t, dt * slow);
-    else if (this.view === 'fly') ship.fly(dt, this.steer(), this.solid(t));
+    else if (this.view === 'fly') ship.fly(dt, this.steer(dt), this.solid(t));
     follow(
       this.fast,
       ship.trip ? clamp((ship.speed - 90) / 160) : clamp((ship.speed - 50) / 120) * 0.6,
@@ -225,6 +231,7 @@ class App {
       this.ui.arrive();
       this.sound.land();
     }
+    this.greet(dt, !ship.trip && !this.seen);
     this.look(dt, done);
     this.smoke(dt);
     this.sound.set(ship.thrust, this.fast.x, this.place || 'home');
@@ -235,10 +242,10 @@ class App {
     return BODIES.map((b) => ({
       id: b.id,
       p: placeOf(b, t),
-      r: b.R * (b.kind === 'station' ? 1.4 : 1.22) + 1.6,
+      r: b.R * (b.kind === 'station' ? 1.4 : b.kind === 'sun' ? 1.6 : 1.22) + 1.6,
     }));
   }
-  steer() {
+  steer(dt) {
     const k = this.keys,
       has = (...a) => a.some((c) => k.has(c));
     const turn = (has('KeyA', 'ArrowLeft') ? 1 : 0) - (has('KeyD', 'ArrowRight') ? 1 : 0);
@@ -256,11 +263,19 @@ class App {
     if (this.away) {
       // Lift off: out and towards the next thing, until the pilot takes over.
       const p = placeOf(this.away.b, this.t),
-        a = Math.atan2(p[0] - this.ship.pos[0], p[2] - this.ship.pos[2]);
-      this.away.left -= 1 / 60;
+        a = Math.atan2(p[0] - this.ship.pos[0], p[2] - this.ship.pos[2]),
+        far = Math.hypot(p[0] - this.ship.pos[0], p[2] - this.ship.pos[2]) / this.away.b.R;
+      this.away.left -= dt;
       if (this.hold || turn || thrust || has('Space', 'KeyS') || this.away.left < 0)
         this.away = null;
-      else return { turn: 0, thrust: 0.85, aim: a, boost: false, brake: false };
+      else
+        return {
+          turn: 0,
+          thrust: 0.85 * smooth(3.4, 6, far),
+          aim: a,
+          boost: false,
+          brake: far < 3.6,
+        };
     }
     const boost = has('ShiftLeft', 'ShiftRight') || (this.hold && this.hold.two);
     return {
@@ -271,23 +286,64 @@ class App {
       brake: has('Space', 'KeyS', 'ArrowDown'),
     };
   }
+  /** While it is still far off, a world turns its first landmark towards where we will be. */
+  greet(dt, now) {
+    const m = this.meet,
+      w = m && this.worlds[m.id];
+    if (!w || !w.spots.length) return;
+    if (!m.by) {
+      const left = this.ship.trip ? this.ship.trip.t0 + this.ship.trip.long - this.t : 0;
+      w.pos = placeOf(BODY[m.id], this.t);
+      m.by = w.facing(w.spots[0].up, this.sunYaw(BODY[m.id]) + 1.02 - 0.55, this.t + left) || 1e-6;
+      m.was = w.spinBy || 0;
+    }
+    m.k = now ? 1 : Math.min(1, m.k + dt / 1.1);
+    w.spinBy = m.was + m.by * smooth(0, 1, m.k);
+    if (m.k === 1) this.meet = null;
+  }
+  /** From where to look at body b so that no other body is in the way: `yaw`, or as near it as there is. */
+  clear(b, what, at, dist, yaw, pitch) {
+    const free = (off, room) => {
+      const c = Math.cos(pitch),
+        d = [Math.sin(yaw + off) * c, Math.sin(pitch), Math.cos(yaw + off) * c]; // from it to us
+      return BODIES.every((o) => {
+        if (o === b) return true;
+        const v = sub(placeOf(o, this.t), at),
+          far = dot(v, d);
+        if (far < 0 || far > dist + o.R * 2) return true;
+        return len(mad(v, d, -far)) > o.R * room + b.R * Math.max(0, 1 - far / dist);
+      });
+    };
+    const key = b.id + what;
+    if (!this.aside || this.aside.key !== key) this.aside = { key, off: 0 };
+    if (!free(this.aside.off, 1.05)) {
+      const off = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3].find((o) =>
+        free(o, 1.4),
+      );
+      if (off !== undefined) this.aside.off = off;
+    }
+    return yaw + this.aside.off;
+  }
   look(dt, done) {
     const { ship, turn, cam, H } = this,
       k = this.room(),
       fit = (R, r) => (R * (H / 2)) / (tan * r);
     const dock = (b) => {
       const p = placeOf(b, this.t),
-        yaw = this.sunYaw(b) + 1.02 + turn.yaw,
-        d = fit(b.R * (b.kind === 'station' ? 1.25 : b.kind === 'sun' ? 1.15 : 1), k.r) * turn.zoom,
+        pitch = (b.kind === 'station' ? 27 : 15) * RAD + turn.pitch,
+        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.15 : 1), k.r) * turn.zoom,
         f = this.focus,
         w = this.worlds[b.id];
       if (f && w) {
-        const n = norm(sub(w.place(f.up), w.pos));
+        const n = norm(sub(w.place(f.up), w.pos)),
+          at = mad(p, n, b.R * 0.86),
+          dist = fit(b.R, k.r) * (this.wide ? 0.56 : 0.66) * turn.zoom,
+          tip = clamp(Math.asin(n[1]) * 0.8 + 0.42 + turn.pitch, -1.2, 1.35);
         return {
-          at: mad(p, n, b.R * 0.86),
-          dist: fit(b.R, k.r) * 0.56 * turn.zoom,
-          yaw: Math.atan2(n[0], n[2]) + 0.35 + turn.yaw,
-          pitch: clamp(Math.asin(n[1]) * 0.8 + 0.42 + turn.pitch, -1.2, 1.35),
+          at,
+          dist,
+          yaw: this.clear(b, f.id, at, dist, Math.atan2(n[0], n[2]) + 0.35, tip) + turn.yaw,
+          pitch: tip,
           fov: FOV,
           shift: this.shiftTo(k),
         };
@@ -295,8 +351,8 @@ class App {
       return {
         at: p,
         dist: d,
-        yaw,
-        pitch: 15 * RAD + turn.pitch,
+        yaw: this.clear(b, '', p, d, this.sunYaw(b) + 1.02, pitch) + turn.yaw,
+        pitch,
         fov: FOV,
         shift: this.shiftTo(k),
       };
@@ -743,7 +799,10 @@ const add3 = (a, b, y = 0, c = [0, 0, 0]) => [
 async function start() {
   // The words first: a shader takes a moment to compile, a heading does not.
   if (!location.hash || location.hash === '#home') document.documentElement.dataset.view = 'home';
-  await new Promise((done) => setTimeout(done));
+  await new Promise((done) => {
+    requestAnimationFrame(() => setTimeout(done));
+    setTimeout(done, 200); // a hidden tab has no frames
+  });
   let app;
   try {
     app = new App();

@@ -235,7 +235,7 @@ export default {
   tilt: 17,
   day: 64,
   precess: 90,
-  cloud: 0.15,
+  cloud: 0.23,
   sway: 0.05,
   surface(n, s) {
     s.kind = '';
