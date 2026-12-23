@@ -1,7 +1,7 @@
 // One world on the graphics card: its painted ball, its scenery, and how it turns.
 import { bake } from './bake.js';
 import { Scene } from './scene.js';
-import { RAD, spin, mul, mul3, compose, dot, mad, norm, cross } from './math.js';
+import { RAD, spin, mul, compose, norm, cross } from './math.js';
 
 export class World {
   constructor(recipe) {
@@ -47,14 +47,14 @@ export class World {
   draw(r, t, sun, { lod = 0, detail = true } = {}) {
     if (!this.tex && this.recipe.surface) return;
     const c = this.recipe, base = { sun, mid: this.pos, R: this.R, air: c.air ?? 0.8, amb: c.amb };
-    if (c.surface) r.ball({ ...base, m: this.m, tex: this.tex, relief: c.relief ?? 1, cloud: c.cloud, cloudTurn: t * 0.0016, lod });
+    if (c.surface) r.ball({ ...base, m: this.m, tex: this.tex, relief: c.relief ?? 1, cloud: c.cloud, cloudTurn: t * 0.0016, lod, lamp: c.lamp });
     if (detail && this.ready) {
       const ball = c.surface ? this.R : 0;
       if (this.scenery) r.model({ ...base, R: ball, mesh: this.scenery, m: this.m, sway: c.sway || 0 });
       for (const o of this.movers) {
         let m = o.pose(t);
         if (o.rotor) m = mul(m, wheel(o.rotor[0], t * o.rotor[1] * RAD));
-        r.model({ ...base, R: ball, mesh: o.mesh, m: mul(this.m, m), lift: o.lift });
+        r.model({ ...base, R: ball, mesh: o.mesh, m: mul(this.m, m), lift: o.lift, twoSided: o.twoSided });
       }
     }
     if (c.cloud && !r.casting) r.cloudShell({ ...base, m: this.m, cloud: c.cloud, cloudMat: c.cloudMat, cloudTop: c.cloudTop, cloudTurn: t * 0.0016, lod });

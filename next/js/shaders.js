@@ -73,7 +73,8 @@ void main(){
   }
   // Towns come on as the light goes.
   float night = 1.0 - smoothstep(0.10, 0.45, d);
-  if (a.b > 0.5 && night > 0.0) { row = uLamp; tone = mix(tone, 5.6, night); glow = 0.55 * night; }
+  if (a.b > 0.94) { tone = max(tone, 4.6); glow = 0.5; } // always lit, in its own colour
+  else if (a.b > 0.4 && night > 0.0) { row = uLamp; tone = mix(tone, 5.6, night); glow = 0.55 * night; }
   float rim = pow(1.0 - max(dot(up, V), 0.0), 2.6);
   o = pack(row, tone, glow, uAir * rim * (0.12 + 0.88 * day(up + V*0.1, L)));
 }`;

@@ -257,6 +257,7 @@ export class Renderer {
       gl.uniform1f(u.uCloud, b.cloud || 0);
       gl.uniform1f(u.uCloudTurn, b.cloudTurn || 0);
       gl.uniform1f(u.uAir, b.air ?? 0.8);
+      if (b.lamp) gl.uniform1i(u.uLamp, M[b.lamp]);
     }
     gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(g.vao);

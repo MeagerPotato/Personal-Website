@@ -2,14 +2,14 @@
 // scenery is one draw; what moves gets a mesh of its own and a function of time.
 import { Mesh } from './mesh.js';
 import { groundAt } from './bake.js';
-import { latLon, standing, mulS, dot, RAD, compose, spin } from './math.js';
+import { latLon, standing, mulS, dot, RAD, compose, spin, mul } from './math.js';
 import { rng } from './noise.js';
 
 export class Scene {
   constructor(world) {
     this.world = world;
     this.R = world.R;
-    this.k = world.size ?? 0.62; // how big a house is
+    this.k = world.size ?? world.R * 0.062; // how big a house is
     this.mesh = new Mesh();
     this.movers = [];
     this.spots = []; // named landmarks: { id, title, text, lat, lon, up, h }
@@ -79,6 +79,17 @@ export class Scene {
       return compose(mulS(n, r + lift), standing(n, heading + turn), scale * k * this.k);
     };
   }
+  /** A part of something that moves: `f(t)` gives { at, turn: { x, y, z } in degrees, scale } in its frame. */
+  part(pose, f) {
+    return (t) => mul(pose(t), local(f(t)));
+  }
+}
+/** A small matrix from a place, turns (z, then x, then y) and a scale. */
+export function local({ at = [0, 0, 0], turn = {}, scale = 1 }) {
+  let ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const [k, u] of [['z', 2], ['x', 0], ['y', 1]]) if (turn[k]) ax = ax.map((v) => spin(v, [+(u === 0), +(u === 1), +(u === 2)], turn[k] * RAD));
+  const s = Array.isArray(scale) ? scale : [scale, scale, scale];
+  return new Float32Array([...ax[0].map((v) => v * s[0]), 0, ...ax[1].map((v) => v * s[1]), 0, ...ax[2].map((v) => v * s[2]), 0, ...at, 1]);
 }
 /** 0..1, highest at the place itself. */
 export const near = (n, at, deg) => {
