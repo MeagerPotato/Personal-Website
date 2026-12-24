@@ -250,6 +250,8 @@ test('paper shows the page that is open, not the one we came in by', async ({ pa
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#list')).toBeVisible();
   await expect(page.locator('#panel')).toBeHidden();
+  const cut = await page.locator('#list').evaluate((e) => e.scrollHeight - e.clientHeight);
+  expect(cut, 'all of the list').toBeLessThanOrEqual(1);
 });
 
 test('a picture that is lost for good leaves the ordinary page', async ({ page }) => {

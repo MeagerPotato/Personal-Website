@@ -1065,7 +1065,8 @@ class App {
       if (!at.size) {
         this.hold = this.press = null;
         this.throw();
-      } else if (this.hold) {
+      } else if (this.hold || this.press) {
+        this.press = null;
         const [x, y] = at.values().next().value; // the finger that is still there
         this.hold = { x, y, two: at.size > 1 };
       }
