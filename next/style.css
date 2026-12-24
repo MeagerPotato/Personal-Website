@@ -838,7 +838,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
   left: 0;
   top: 0;
   bottom: 0;
-  width: clamp(344px, 25vw, 380px);
+  width: clamp(334px, 25vw, 380px);
   translate: -60px 0;
   padding: 76px 26px 24px;
   border-right: 4px solid var(--s2);
@@ -854,7 +854,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 10px;
+  gap: 6px;
   text-decoration: none;
   padding: 3px 8px;
   margin-inline: -8px;

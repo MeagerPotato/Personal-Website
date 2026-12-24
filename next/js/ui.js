@@ -372,6 +372,14 @@ export class UI {
             [-0.8, -0.8],
           ])
             tries.push([e.x + i * (r + 14 + l.w / 2), e.y + j * (r + 14) + ((j - 1) / 2) * l.h]);
+        // Or above or below, slid along: away from the list or the edge, or by a third.
+        if (map)
+          for (const x of [
+            clamp(e.x, x0 + l.w / 2 + 4, x1 - l.w / 2 - 4),
+            e.x - l.w * 0.3,
+            e.x + l.w * 0.3,
+          ])
+            tries.push([x, e.y - r - l.h], [x, e.y + r]);
         // What has others going round it may also wear its name outside all of their orbits.
         if (map && app.seen.some((q) => q.b.around === l.b.id)) {
           const tilt = Math.abs(app.r.fwd[1]);
@@ -382,14 +390,14 @@ export class UI {
           tries.push([e.x, e.y - reach - l.h - 26], [e.x, e.y + reach + 26]); // room for a planet's name between
         }
         // Where it was, if that will still do; else the first free place. On the map a system or a
-        // planet gets its name even with no place free: where it hides the least of a neighbour, but
+        // planet gets its name even with little room: where it hides the least of a neighbour, but
         // never over another name.
         const all = map ? tries.length : flying ? 2 : 1,
           must = map && (l.b.kind === 'sun' || (l.b.kind === 'planet' && !(H < 500 && !sun)));
         let x,
           y,
           box,
-          least = must ? 1e4 : 0.01;
+          least = !must ? 0.01 : l.b.kind === 'sun' ? 1e4 : 26; // a planet's never right across a sun
         on = false;
         for (let k = 0; k < all && least > 0; k++) {
           const side = (k + (l.side || 0)) % all,
