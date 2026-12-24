@@ -53,7 +53,7 @@ If you have put any other project on a subdomain since, snapshot it the same way
    | Builds for non-production branches | **enabled** (this is what gives every PR a preview URL) |
 
 4. **Save and deploy.** The first build takes a minute or two. When it is green, open the
-   `*.workers.dev` URL it shows: you should see the starfield placeholder.
+   `*.workers.dev` URL it shows: you should see the home page.
 
 If the build fails on the Node version (`EBADENGINE`): Worker → **Settings** → **Build** →
 **Variables** → add `NODE_VERSION` = `24`, then retry the build. (The repo's `.node-version` file

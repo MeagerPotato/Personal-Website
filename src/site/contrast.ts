@@ -1,5 +1,5 @@
 // WCAG 2 contrast, worked out from the design tokens, so the stylesheet's colour pairings can be
-// checked by a test instead of by eye (src/site/contrast.test.ts).
+// checked by a test instead of by eye (tests/look.test.ts, and the subdomain sites').
 //
 // Pure: hex strings in, numbers and hex strings out.
 

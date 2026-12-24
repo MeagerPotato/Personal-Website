@@ -121,9 +121,6 @@ export function standing(up, heading = 0) {
     x = add(mulS(east, Math.cos(a)), mulS(north, -Math.sin(a)));
   return [x, up, cross(x, up)];
 }
-/** Column vectors a times b, both 3x3. */
-export const mul3 = (a, b) =>
-  b.map((c) => [0, 1, 2].map((i) => a[0][i] * c[0] + a[1][i] * c[1] + a[2][i] * c[2]));
 /** Axes (three column vectors) to a quaternion [x, y, z, w], and back. */
 export function quat([x, y, z]) {
   const q = [

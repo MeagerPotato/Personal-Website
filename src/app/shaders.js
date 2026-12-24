@@ -110,7 +110,7 @@ void main(){
 // ---- models: what stands on a world, ships, stations ----
 export const MODEL_VS = `
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in uvec4 aC;
-uniform mat4 uVP, uM; uniform float uTime, uSway; uniform vec3 uPivot;
+uniform mat4 uVP, uM; uniform float uTime, uSway;
 out vec3 vW; out vec3 vNw; flat out ivec4 vC;
 void main(){
   vec4 w = uM * vec4(aP, 1.0);

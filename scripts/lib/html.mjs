@@ -93,7 +93,7 @@ const REEXPORT_RE = /\bexport\s*[\w*${}\s,]*?\s*from\s*["']([^"']+)["']/g;
 
 /**
  * Specifiers a built chunk imports STATICALLY. Dynamic `import("...")` is excluded on purpose:
- * that is exactly the seam plain mode relies on (the engine is only ever reached dynamically).
+ * a plain page relies on it (the galaxy is only ever reached dynamically).
  */
 export function extractStaticImports(js) {
   const specifiers = new Set();

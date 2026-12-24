@@ -16,7 +16,7 @@ export class Scene {
     this.k = world.surface ? (world.size ?? world.R * 0.062) * BIG : world.size;
     this.mesh = new Mesh();
     this.movers = [];
-    this.spots = []; // named landmarks: { id, lat, lon, up, h }; their words are in content.js
+    this.spots = []; // named landmarks: { id, up, h }; their words are in content.js
     this.todo = []; // the drawing itself waits, so that it can be done a little at a time
     this.fronts = []; // where things stand and which way they face
   }
@@ -30,14 +30,14 @@ export class Scene {
     return groundAt(this.world, n);
   }
   /** Draw `fn(mesh)` standing at lat, lon; heading 0 faces its +z south, 90 west. */
-  put(lat, lon, heading, scale, fn, sink = 0) {
+  put(lat, lon, heading, scale, fn) {
     this.fronts.push([latLon(lat, lon), heading]);
-    this.todo.push(() => this.putAt(latLon(lat, lon), heading, scale, fn, sink));
+    this.todo.push(() => this.putAt(latLon(lat, lon), heading, scale, fn));
     return this;
   }
-  putAt(n, heading, scale, fn, sink = 0) {
+  putAt(n, heading, scale, fn) {
     const m = this.mesh,
-      r = this.R * (1 + this.ground(n).h) - sink;
+      r = this.R * (1 + this.ground(n).h);
     m.push()
       .frame(standing(n, heading), mulS(n, r))
       .scale(scale * this.k);
@@ -46,22 +46,13 @@ export class Scene {
   }
   /** Try `count` random places in a cap; `where(ground, n)` says yes or no. */
   scatter(
-    {
-      count,
-      seed = 1,
-      lat = 0,
-      lon = 0,
-      reach = 180,
-      where = () => true,
-      size = [0.8, 1.2],
-      sink = 0,
-    },
+    { count, seed = 1, lat = 0, lon = 0, reach = 180, where = () => true, size = [0.8, 1.2] },
     fn,
   ) {
-    this.todo.push(() => this.sow({ count, seed, lat, lon, reach, where, size, sink }, fn));
+    this.todo.push(() => this.sow({ count, seed, lat, lon, reach, where, size }, fn));
     return this;
   }
-  sow({ count, seed, lat, lon, reach, where, size, sink }, fn) {
+  sow({ count, seed, lat, lon, reach, where, size }, fn) {
     const r = rng(seed),
       mid = latLon(lat, lon),
       cr = Math.cos(reach * RAD);
@@ -75,7 +66,7 @@ export class Scene {
         roll = r(),
         k = size[0] + (size[1] - size[0]) * r(),
         h = r() * 360;
-      if (where(g, n, roll)) this.putAt(n, h, k, (m) => fn(m, roll, g), sink);
+      if (where(g, n, roll)) this.putAt(n, h, k, (m) => fn(m, roll, g));
     }
   }
   /**

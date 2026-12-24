@@ -56,14 +56,10 @@ export function hull(m) {
   );
   m.pop();
   m.push().at(0, 0.36, 0.42).turn('x', 20).mat('cyan', 0.6).box(0.42, 0.26, 0.6, 0.6).pop();
-  for (const [a, k] of [
-    [0, 1],
-    [120, 1],
-    [240, 1],
-  ])
+  for (const a of [0, 120, 240])
     m.push()
       .turn('z', a)
-      .mat('red', k ? -0.1 : 0)
+      .mat('red', -0.1)
       .turn('y', 90)
       .slab(
         [
@@ -251,5 +247,5 @@ export class Ship {
   }
 }
 /** A place on a ring: { mid, r, x, z: two axes across it }. */
-export const ringAt = (g, a) =>
+const ringAt = (g, a) =>
   [0, 1, 2].map((i) => g.mid[i] + (g.x[i] * Math.sin(a) + g.z[i] * Math.cos(a)) * g.r);

@@ -114,7 +114,6 @@ export class World {
         R: this.R,
         m: this.m,
         tex: few < 54 ? this.mid : this.tex,
-        relief: c.relief ?? 1,
         cloud,
         cloudTurn: t * 0.0016,
         lod,
@@ -144,8 +143,6 @@ export class World {
         m: this.m,
         tex: this.tex,
         cloud,
-        cloudMat: c.cloudMat,
-        cloudTop: c.cloudTop,
         cloudTurn: t * 0.0016,
         lod,
       });

@@ -24,7 +24,7 @@ export const currentOf = (to, name) =>
       : null;
 
 /** The first screen. */
-export const homeHtml = () => `<h1>Allen</h1>
+export const homeHtml = () => `<h1 tabindex="-1">Allen</h1>
   <p>Aerospace engineering at UC Berkeley. I&nbsp;build rockets, robots and software.</p>
   <p class="keys"><a class="key" href="${hrefOf('fly')}">Start flying</a><a class="key quiet" href="${hrefOf('projects')}">See the projects</a></p>`;
 
@@ -47,8 +47,8 @@ export function whereHtml(id) {
   return `${b.kind === 'moon' ? 'A moon of' : 'Orbits'} <a href="${hrefOf(b.around)}">${esc(nameOf(BODY[b.around]))}</a>`;
 }
 
-const key = ([text, url], i) =>
-  `<a class="key${i ? ' quiet' : ''}" href="${esc(url)}" ${url[0] === '/' ? 'download' : 'target="_blank" rel="noopener"'}>${esc(text)}</a>`;
+const key = (text, url, quiet) =>
+  `<a class="key${quiet ? ' quiet' : ''}" href="${esc(url)}" ${url[0] === '/' ? 'download' : 'target="_blank" rel="noopener"'}>${esc(text)}</a>`;
 const facts = (rows) =>
   `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 const jobHtml = (j) =>
@@ -64,7 +64,7 @@ const kidsHtml = (kids) =>
     .join('')}</ul>`;
 /** A landmark in the list: it turns the globe, or with a # it leads to another world. */
 const spotHtml = ([id, [title, text]]) =>
-  `<li>${id[0] === '#' ? `<a href="${hrefOf(id.slice(1))}">${esc(title)}</a>` : `<button type="button" data-spot="${id}">${esc(title)}</button>`}<p>${esc(text)}</p></li>`;
+  `<li>${id[0] === '#' ? `<a href="${hrefOf(id.slice(1))}">${esc(title)}</a>` : `<button type="button" data-spot="${id}" disabled>${esc(title)}</button>`}<p>${esc(text)}</p></li>`;
 
 /** A page: one line on what it is, its facts, its landmarks and what goes round it. */
 export function pageHtml(id) {
@@ -81,13 +81,14 @@ export function pageHtml(id) {
     p.paper && `<p class="only-paper">${esc(p.paper)}</p>`,
     p.mail &&
       `<p class="mail"><a href="mailto:${p.mail}">${p.mail}</a></p><p class="keys"><button type="button" class="key" data-copy="${p.mail}">Copy the address</button></p>`,
-    p.links && `<p class="keys">${p.links.map(key).join('')}</p>`,
+    p.links &&
+      `<p class="keys">${p.links.map(([text, url], i) => key(text, url, i || p.mail)).join('')}</p>`,
     rows.length && facts(rows),
     ...Object.entries(p.parts || {}).map(partHtml),
     p.spots &&
       `<section class="spots"><ul>${Object.entries(p.spots).map(spotHtml).join('')}</ul></section>`,
     kids.length &&
-      `<section class="kids">${b.kind === 'sun' ? '' : '<h2>Its moons</h2>'}${kidsHtml(kids)}</section>`,
+      `<section class="kids">${b.kind === 'sun' ? '' : `<h2>${kids.length > 1 ? 'Its moons' : 'Its moon'}</h2>`}${kidsHtml(kids)}</section>`,
   ]
     .filter(Boolean)
     .join('\n');

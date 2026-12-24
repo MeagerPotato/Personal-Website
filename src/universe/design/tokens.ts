@@ -20,7 +20,7 @@ export const tokens = {
      * Text on space/surface. Measured WCAG contrast on space.900: high 17.2, mid 10.6, low 6.7.
      * Worst case in use is `low` on surface.raised at 5.3. `low` is never text on the HUD plate
      * over the 3D world (4.49 over white). It also paints the rocket's metal and the docks' dark
-     * parts (design/models): look at the ship after changing it. src/site/contrast.test.ts
+     * parts (design/models): look at the ship after changing it. sites/packages/design/src/contrast.test.ts
      * measures every pairing the stylesheet relies on.
      */
     ink: {

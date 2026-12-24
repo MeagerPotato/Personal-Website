@@ -42,12 +42,6 @@ export const palm = (m, k = 0.5) => {
       .pop()
       .sway(0);
 };
-export const cactus = (m, k = 0.5) => {
-  m.mat('forest', 0.6).cyl(0.08, 0.6, 5);
-  m.beam([0.05, 0.28, 0], [0.22, 0.3, 0], 0.09).beam([0.22, 0.28, 0], [0.22, 0.5, 0], 0.09);
-  if (k > 0.4)
-    m.beam([-0.05, 0.2, 0], [-0.2, 0.22, 0], 0.08).beam([-0.2, 0.2, 0], [-0.2, 0.4, 0], 0.08);
-};
 export const rock = (m, k = 0.5, mat = 'rock') =>
   m
     .mat(mat, k - 0.5)

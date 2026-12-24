@@ -48,7 +48,7 @@ export const SPACES = {
 };
 export const SPACE_NAMES = Object.keys(SPACES);
 
-export const MATERIALS = {
+const MATERIALS = {
   // Ground
   deep: '#1f4fa0',
   sea: '#2c73bd',
@@ -88,7 +88,7 @@ export const MATERIALS = {
   cloud: '#d9def2',
   skin: '#d99a72',
 };
-export const MATERIAL_NAMES = Object.keys(MATERIALS);
+const MATERIAL_NAMES = Object.keys(MATERIALS);
 /** Rows of the colour table: the materials, then the five spaces. */
 export const M = Object.fromEntries(
   [...MATERIAL_NAMES, ...SPACE_NAMES.map((n) => 'space_' + n)].map((n, i) => [n, i]),
@@ -111,7 +111,7 @@ export function lab(h) {
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
 }
-export function unlab([L, a, b]) {
+function unlab([L, a, b]) {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3,
     m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3,
     s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;

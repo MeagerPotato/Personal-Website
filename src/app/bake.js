@@ -3,7 +3,7 @@
 //   b: slope to the east, slope to the north, height, where cloud keeps away
 import { M } from './palette.js';
 
-export const SLOPE = 40;
+const SLOPE = 40;
 /**
  * `surface(n, s)` fills s = { mat, tone, h, glow, wet } for unit vector n; h is the height in units of
  * the ball's radius. A generator, so that a big world can be painted a few rows per frame.

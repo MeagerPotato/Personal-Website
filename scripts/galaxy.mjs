@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rolldown } from 'rolldown';
+import { rolldown, VERSION } from 'rolldown';
 import { toPosix, walk } from './lib/fs.mjs';
 
 const SOURCE = resolve(import.meta.dirname, '../src/app');
@@ -18,9 +18,9 @@ const TYPES = {
   '.html': 'text/html',
 };
 
-/** Changes when the code does, or the way it is built. */
+/** Changes when the code does, or the way it is built, or what builds it. */
 async function stamp() {
-  const hash = createHash('sha256');
+  const hash = createHash('sha256').update(VERSION);
   for (const file of [...(await walk(SOURCE)).sort(), fileURLToPath(import.meta.url)])
     if (/\.m?js$/.test(file))
       hash.update(toPosix(relative(SOURCE, file))).update(readFileSync(file));

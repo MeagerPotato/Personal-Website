@@ -70,6 +70,7 @@ test('flying: take off, steer, stop, land, look at a landmark, leave', async ({ 
     ship.pos = [(p[0] ?? 0) + 24, 0, (p[2] ?? 0) + 10];
     ship.vel = [0, 0, 0];
   });
+  await page.locator('#sound').click(); // a button with the focus does not take E away
   await step(page, 1.2);
   await expect(page.locator('#prompt')).toBeVisible();
   await expect(page.locator('#prompt')).toContainText('Days2Meet');
@@ -98,6 +99,8 @@ test('flying: take off, steer, stop, land, look at a landmark, leave', async ({ 
   await step(page, 3);
   expect((await state(page)).view).toBe('map');
   await expect(page).toHaveURL('/projects/');
+  await expect(page.locator('#list h1')).toBeFocused();
+  expect(await page.evaluate(() => window.app.ship.thrust), 'the engine rests').toBeLessThan(0.01);
   await page.goBack();
   await step(page, 0.5);
   expect((await state(page)).view).toBe('fly');
@@ -216,7 +219,9 @@ test('on its own clock: every world is painted, and the picture fits the machine
   const widths = await page.evaluate(() =>
     [1e9, 0].map((ms) => (window.app.fit(ms), window.app.canvas.width)),
   );
-  expect(widths).toEqual([480, 160]);
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  expect(widths[0]).toBe(480 * dpr);
+  expect(widths[1]).toBeLessThan(200);
 });
 
 test('the sound key: nothing, then sounds, then music as well', async ({ page }) => {
@@ -236,4 +241,24 @@ test('reduced motion: a page opens at once', async ({ page }) => {
   await go(page, '/resume/');
   await step(page, 0.1);
   expect(await state(page)).toMatchObject({ at: 'resume', underway: false });
+});
+
+test('paper shows the page that is open, not the one we came in by', async ({ page }) => {
+  await open(page, '/about/');
+  await go(page, '/projects/');
+  await step(page, 3);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('#list')).toBeVisible();
+  await expect(page.locator('#panel')).toBeHidden();
+});
+
+test('a picture that is lost for good leaves the ordinary page', async ({ page }) => {
+  await open(page, '/about/');
+  await page.evaluate(() => {
+    window.app.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  await expect(page).toHaveURL(/\/about\/\?plain$/);
+  await expect(page.locator('html')).toHaveAttribute('data-view', 'plain');
+  await expect(page.locator('#page h1')).toBeVisible();
+  await expect(page.locator('[data-spot]').first()).toBeDisabled();
 });

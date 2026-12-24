@@ -1,11 +1,10 @@
 // The smallest WebGL2 layer the site needs: programs, textures, targets, meshes.
-export function program(gl, vs, fs, defs = '') {
+export function program(gl, vs, fs) {
   const make = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(
       s,
       '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' +
-        defs +
         src,
     );
     gl.compileShader(s);
@@ -99,11 +98,6 @@ export function upload(gl, d) {
   gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_BYTE, 20, 16);
   gl.bindVertexArray(null);
   return { vao, b, e, n: d.index.length, type: gl.UNSIGNED_INT };
-}
-export function dropMesh(gl, m) {
-  gl.deleteVertexArray(m.vao);
-  gl.deleteBuffer(m.b);
-  gl.deleteBuffer(m.e);
 }
 
 export const FULLSCREEN = `

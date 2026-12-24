@@ -82,7 +82,7 @@ describe('extractStaticImports', () => {
     );
   });
 
-  it('ignores dynamic imports: that seam is what keeps three.js out of plain mode', () => {
+  it('ignores dynamic imports: a plain page relies on that to leave the galaxy alone', () => {
     const js = `const x=()=>import("./engine.js");x().then(m=>m.start());`;
     expect(extractStaticImports(js)).toEqual([]);
   });

@@ -1,12 +1,10 @@
 // The four suns. Each is a boiling ball (SUN_FS, by `kind`) with fire standing off it, and one thing
 // going round it that says what its system is about. Models are made for a sun of radius 1, and stay
-// within REACH of its middle, so that no planet flies through them.
+// within 1.42 of its middle, so that no planet flies through them.
 import { M } from './palette.js';
 import { Mesh } from './mesh.js';
 import { rng } from './noise.js';
 import { RAD, compose, spin, cross } from './math.js';
-
-export const REACH = 1.42;
 
 /** Loops of fire with both feet in the sun, a few to a bundle. */
 const loops = (mat, n, seed) => (m) => {

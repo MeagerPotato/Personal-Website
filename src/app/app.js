@@ -101,6 +101,7 @@ class App {
     this.fast = { x: 0, v: 0 };
     this.sound = new Sound();
     this.models();
+    this.r.check(); // whatever cannot be drawn here is found out before the page is touched
     this.ui = new UI(this);
     this.input();
     on(window, 'popstate', () => this.route());
@@ -158,6 +159,7 @@ class App {
           p.terminate();
         };
         this.painters.push(p);
+        live.signal.addEventListener('abort', () => p.terminate());
       }
     } catch (e) {
       console.warn(e);
@@ -192,7 +194,6 @@ class App {
       if (!p || !this.queue.length || performance.now() < this.rest) return;
       p.at = this.queue.shift();
       p.postMessage({
-        id: p.at.id,
         file: p.at.world || p.at.id,
         again: againOf(p.at),
         W: this.detail,
@@ -337,6 +338,10 @@ class App {
   link(e) {
     const a = e.target.closest?.('a[href]');
     if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.classList.contains('skip')) {
+      e.preventDefault(); // the address says where we are: it stays
+      return this.ui.skip();
+    }
     if (a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
     const name = nameAt(a);
     if (!name || (a.hash && name !== 'fly')) return;
@@ -384,9 +389,14 @@ class App {
     if (ship.trip) done = ship.follow(t, dt, wallsAt(t));
     else if (ship.ring) ship.circle(t, dt * slow);
     else if (this.view === 'fly') ship.fly(dt, this.steer(dt), wallsAt(t, true));
+    else ship.thrust *= 1 - ease(4, dt); // it waits while someone looks at the map
     follow(
       this.fast,
-      ship.trip ? clamp((ship.speed - 90) / 160) : clamp((ship.speed - 50) / 120) * 0.6,
+      this.view === 'map' && !ship.trip
+        ? 0
+        : ship.trip
+          ? clamp((ship.speed - 90) / 160)
+          : clamp((ship.speed - 50) / 120) * 0.6,
       0.35,
       dt,
     );
@@ -759,7 +769,7 @@ class App {
         s = sunFor(main);
       r.shadows(main.p, main.R * (main.b.kind === 'station' ? 1.7 : 1.35), s, () => {
         w.draw(r, t, s);
-        if (ship.ring) this.drawShip(s);
+        if (ship.ring) this.drawShip(s, false, 0);
       });
     }
     const fast = this.fast.x > 0.03 && !this.calm;
@@ -809,6 +819,7 @@ class App {
             : BODY[this.nearest(seen).b.id],
         ),
         true,
+        dt,
         map,
       );
     this.drawOrbits(seen);
@@ -877,12 +888,13 @@ class App {
     const mine = norm([0, 1, 2].map((i) => v[i] * 0.75 - side[i] * 0.72 + up[i] * 0.5));
     return mad(p, norm(mix(norm(sub(sun, p)), mine, k)), far);
   }
-  drawShip(sun, all, map = 0) {
+  drawShip(sun, all, dt, map = 0) {
     sun = this.lamp(this.ship.pos, sun, 0.7);
     const { ship, r, t } = this,
       near = ship.ring ? BODY[ship.ring.id].R / 10 : 1; // smaller beside a small world
     this.shipSize = this.shipSize
-      ? this.shipSize + ((ship.ring ? 0.62 * clamp(near, 0.34, 1.2) : 1) - this.shipSize) * 0.06
+      ? this.shipSize +
+        ((ship.ring ? 0.62 * clamp(near, 0.34, 1.2) : 1) - this.shipSize) * ease(5, dt)
       : 0.7;
     const m = ship.matrix(
       this.shipSize * (1 + map * 5 + clamp(this.whole.x) * 1.6),
@@ -1003,8 +1015,11 @@ class App {
       this.spin = null;
       pressed = this.pick(e.clientX, e.clientY);
       if (this.view === 'fly') {
-        const p = { x: e.clientX, y: e.clientY, two: at.size > 1, at: performance.now(), far: 0 };
-        if (pressed && !this.hold) this.press = p;
+        const p = { x: e.clientX, y: e.clientY, at: performance.now(), far: 0 },
+          first = this.hold || this.press;
+        // The first finger steers. A second one only makes it faster.
+        if (first) first.two = true;
+        else if (pressed) this.press = p;
         else this.hold = p;
       }
       if (document.activeElement !== document.body) document.activeElement?.blur();
@@ -1025,7 +1040,8 @@ class App {
       moved += Math.abs(dx) + Math.abs(dy);
       if (this.view === 'fly') {
         const p = this.hold || this.press;
-        if (p) Object.assign(p, { x: e.clientX, y: e.clientY, far: moved });
+        if (p && e.pointerId === at.keys().next().value)
+          Object.assign(p, { x: e.clientX, y: e.clientY, far: moved });
         return;
       }
       if (at.size === 2) {
@@ -1095,8 +1111,8 @@ class App {
         return;
       }
       if (key === 'KeyM') return this.go(this.view === 'map' ? 'fly' : 'projects');
-      if (flying && (key === 'KeyE' || key === 'Enter') && this.ui.near && target === document.body)
-        return this.open(this.ui.near);
+      const land = key === 'KeyE' || (key === 'Enter' && target === document.body);
+      if (flying && land && this.ui.near) return this.open(this.ui.near);
       if (!FLY.includes(key)) return;
       if (flying) {
         if (key !== 'Space' || target === document.body) e.preventDefault();
@@ -1106,7 +1122,11 @@ class App {
         this.go('fly');
       }
     });
-    on(window, 'keyup', (e) => this.keys.delete(e.code));
+    on(window, 'keyup', (e) => {
+      // A Mac says nothing of keys let go while Command is held.
+      if (e.key === 'Meta') this.keys.clear();
+      else this.keys.delete(e.code);
+    });
     on(window, 'blur', () => {
       this.keys.clear();
       this.hold = this.press = null;
@@ -1187,7 +1207,6 @@ async function start() {
       await app.build(1e4);
       await new Promise((done) => setTimeout(done, 4));
     }
-    app.r.check();
   } catch (e) {
     live.abort();
     throw e; // boot.js shows the page without us

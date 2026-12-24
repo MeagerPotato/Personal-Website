@@ -22,9 +22,19 @@ export class Renderer {
     });
     if (!gl) throw new Error('This browser has no WebGL 2.');
     this.canvas = canvas;
-    // A lost context (a phone tab in the background) comes back as a fresh page.
-    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => location.reload());
+    // A lost context (a phone tab in the background) comes back as a fresh page. If it does not come
+    // back while someone is looking, or is lost again at once, the plain page is the better one.
+    const plain = () => location.replace('?plain');
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      let left = 5;
+      setInterval(() => document.hidden || --left || plain(), 1000);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      const [came] = performance.getEntriesByType('navigation');
+      if (came?.type === 'reload' && performance.now() < 15_000) plain();
+      else location.reload();
+    });
     this.gl = gl;
     this.float = !!(
       gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
@@ -79,7 +89,6 @@ export class Renderer {
       [0.75, 0.85, 1],
     ];
     this.fade = 0;
-    this.reach = 1;
   }
 
   /** A ball as a grid of latitude and longitude. */
@@ -180,7 +189,6 @@ export class Renderer {
   }
   use(prog) {
     this.gl.useProgram(prog.p);
-    this.cur = prog.u;
     return prog.u;
   }
   bind(unit, tex, loc) {
@@ -379,7 +387,7 @@ export class Renderer {
     if (u.uLamp) gl.uniform1i(u.uLamp, M.gold);
   }
 
-  /** b: { m, mid, R, tex: {a, b}, relief, sun, cloud, cloudTurn, air, amb, lod } */
+  /** b: { m, mid, R, tex: {a, b}, sun, cloud, cloudTurn, air, amb, lod } */
   ball(b) {
     const gl = this.gl,
       u = this.use(this.casting ? this.p.ballDepth : this.p.ball),
@@ -387,7 +395,7 @@ export class Renderer {
     this.lights(u, b.sun, b.mid, b.R, b.amb ?? 0.85);
     gl.uniformMatrix4fv(u.uM, false, b.m);
     gl.uniform1f(u.uR, b.R);
-    gl.uniform1f(u.uRelief, b.relief ?? 1);
+    gl.uniform1f(u.uRelief, 1);
     this.bind(1, b.tex ? b.tex.b : this.level, u.uB);
     if (!this.casting) {
       this.bind(0, b.tex ? b.tex.a : this.flat, u.uA);
@@ -408,14 +416,14 @@ export class Renderer {
     this.lights(u, b.sun, b.mid, b.R, b.amb ?? 0.85);
     gl.uniform1f(u.uShadow, 0);
     gl.uniformMatrix4fv(u.uM, false, b.m);
-    gl.uniform1f(u.uR, b.R * (b.cloudTop || 1.085));
+    gl.uniform1f(u.uR, b.R * 1.085);
     gl.uniform1f(u.uRelief, 0);
     this.bind(1, b.tex.b, u.uB);
     this.bind(2, this.clouds, u.uClouds);
     gl.uniform1f(u.uCloud, b.cloud);
     gl.uniform1f(u.uCloudTurn, b.cloudTurn || 0);
     gl.uniform1f(u.uAir, b.air ?? 0.8);
-    gl.uniform1i(u.uRow, M[b.cloudMat || 'cloud']);
+    gl.uniform1i(u.uRow, M.cloud);
     gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(g.vao);
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);

@@ -33,11 +33,16 @@ test('in the galaxy', async ({ page }) => {
   }
 });
 
-test('the keyboard: skip to the words, and see where you are', async ({ page, isMobile }) => {
+test('the keyboard: skip to the words, and stay on the page', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no keyboard');
-  await page.goto('/about/?plain');
-  await page.keyboard.press('Tab');
+  await open(page, '/#fly');
+  await step(page, 0.5);
   const skip = page.locator('.skip');
-  // Safari's Tab leaves links out, unless its settings say otherwise.
-  if (await skip.evaluate((e) => e === document.activeElement)) await expect(skip).toBeInViewport();
+  await skip.focus();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await step(page, 0.5);
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(page).toHaveURL('/#fly');
+  expect(await page.evaluate(() => document.documentElement.dataset.view)).toBe('fly');
 });

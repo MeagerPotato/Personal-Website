@@ -8,10 +8,10 @@ Jersey (open licence), and paper is set in Outfit.
 ## The page
 
 - **Eight colours for each space** (`SPACES` in `palette.js`), from night to light, on the page as `--s0` to
-  `--s7`. The panel is the second, a key the fourth, links the seventh. A page wears the colours of the
+  `--s7`. The panel is the second, a quiet key the fifth, links the seventh. A page wears the colours of the
   system it is in.
-- **Gold means "here"**: the focus ring, the landmark that is open, the page in the menu. Nothing else is
-  gold on the page.
+- **Gold means "here"**: the focus ring, the landmark that is open, the page in the menu. The one key to press
+  first is gold too, and links in the text.
 - **Words are few.** One line for each fact, no introductions, no captions that say what can be seen.
 - **Text can always be read**: 4.5:1 or more (`tests/look.test.ts`), keys at least 44 px on a finger's screen.
 - **Three layouts**: words beside the globe on a wide window, under it on a phone, and the plain page.
@@ -73,7 +73,7 @@ export default {
   id, R,              // ball radius: about 8 to 10 for a planet, 3.5 to 5.5 for a moon
   space,              // whose space it is in
   tilt, day, precess, // degrees of tilt, seconds a turn takes, seconds its axis takes to go round
-  cloud: 0.27,        // share of the sky with cloud, 0 for none; cloudMat, cloudTop
+  cloud: 0.27,        // share of the sky with cloud, 0 for none
   air: 0.8,           // how much air it has, 0 to 1
   sway: 0.05,         // how far what is marked sway() bends in the wind
   size,               // how big one unit (a house) is; R * 0.062 unless you say otherwise

@@ -17,6 +17,8 @@ export class Sound {
     if (!this.ctx) this.make();
     this.level = (this.level + 1) % LEVELS.length;
     this.ctx.resume();
+    clearTimeout(this.off);
+    if (!this.level) this.off = setTimeout(() => this.sleep(document.hidden), 600); // faded by then
     const t = this.ctx.currentTime;
     this.out.gain.setTargetAtTime(this.level ? 0.5 : 0, t, 0.08);
     this.music.gain.setTargetAtTime(this.level === 2 ? 0.1 : 0, t, 0.4);
@@ -24,8 +26,8 @@ export class Sound {
   }
   /** Nobody is looking: silence, until they are back. */
   sleep(hidden) {
-    if (!this.level) return;
-    if (hidden) this.ctx.suspend();
+    if (!this.ctx) return;
+    if (hidden || !this.level) this.ctx.suspend();
     else this.ctx.resume();
   }
   make() {

@@ -20,6 +20,7 @@ export class UI {
     this.panel = $('#panel');
     this.text = $('#text'); // the part of it that scrolls
     this.page = $('#page');
+    this.wake();
     this.list = $('#list');
     this.tip = $('#tip');
     this.prompt = $('#prompt');
@@ -77,7 +78,7 @@ export class UI {
   // ---- the list beside the star map ----
   fill() {
     $('#title').innerHTML = homeHtml();
-    this.list.innerHTML = `<h1>Projects</h1><div id="systems">${listHtml()}</div>`;
+    this.list.innerHTML = `<h1 tabindex="-1">Projects</h1><div id="systems">${listHtml()}</div>`;
     // What is pointed at in the text lights up in the sky.
     const light = (e) => {
       const a = e.target.closest?.('[data-b]');
@@ -101,6 +102,7 @@ export class UI {
     this.tip.hidden = true;
     this.marks([]);
     this.root.toggleAttribute('data-far', later);
+    this.root.toggleAttribute('data-page', !!id); // for paper
     this.panel.inert = !id || later;
     this.list.inert = view !== 'map';
     $('#title').inert = view !== 'home';
@@ -113,6 +115,8 @@ export class UI {
     this.next = later && id ? () => this.write(id) : null;
     // The page we came in by has its words already, and someone may be reading them.
     if (id && !later && (this.ready || !$('h1', this.page))) this.write(id);
+    if (this.ready && !id && view !== 'fly')
+      $(view === 'map' ? '#list h1' : '#title h1').focus({ preventScroll: true });
     if (view === 'fly' && !this.flown) this.flown = 9;
     this.room = null;
     for (const l of this.labels) l.w = l.h = 0; // sizes differ from view to view
@@ -131,8 +135,21 @@ export class UI {
   write(id) {
     $('#where').innerHTML = whereHtml(id);
     this.page.innerHTML = pageHtml(id);
+    this.wake();
     this.text.scrollTop = 0;
     if (this.ready) $('h1', this.page).focus({ preventScroll: true });
+  }
+
+  /** The landmarks in the text are buttons only where there is a globe to turn. */
+  wake() {
+    for (const b of this.page.querySelectorAll('[data-spot]')) b.disabled = false;
+  }
+  /** Past the menu, to what is open. */
+  skip() {
+    const main = $('#main');
+    main.tabIndex = -1;
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+    main.focus();
   }
 
   // ---- landmarks ----

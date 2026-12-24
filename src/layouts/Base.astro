@@ -108,7 +108,7 @@ const nav = [
       <div id="pins"></div>
       <div id="tip" role="status" hidden></div>
       <section id="list" aria-label="Projects">
-        {name === 'projects' && <h1>Projects</h1>}
+        {name === 'projects' && <h1 tabindex="-1">Projects</h1>}
         <div id="systems" set:html={name === 'projects' || name === 'home' ? listHtml() : ''} />
       </section>
       <section id="panel" aria-label="Page">

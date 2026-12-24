@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One or two sentences. Link the plan step: e.g. "Phase 1 step 5 (docs/PLAN.md §6)". -->
+<!-- One or two sentences. -->
 
 ## How to check it
 
@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] `npm run verify` is green locally
-- [ ] Looked at it in **both modes** (universe, and `?plain`) at desktop width and ~360 px
+- [ ] Looked at it with the galaxy and with `?plain`, at desktop width and ~360 px
 - [ ] No new dependency, or the dependency is named above with the reason
 - [ ] Nothing here touches DNS, Cloudflare zone settings, or the existing subdomains (`days2meet`, `fishai`)
 - [ ] No phone number, no private email, no secrets
