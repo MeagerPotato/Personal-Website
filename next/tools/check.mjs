@@ -102,6 +102,14 @@ async function pages() {
   for (const id of PAGES) {
     await page.evaluate((id) => (location.hash = id), id);
     await step(5);
+    // The first screen's title fades by the real clock.
+    await page
+      .waitForFunction(
+        () => getComputedStyle(document.querySelector('#title')).visibility === 'hidden',
+        null,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
     const s = await state(),
       n = await page.locator('h1:visible').count(),
       pins = await page.locator('.pin').count();

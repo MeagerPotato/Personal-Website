@@ -156,13 +156,7 @@ export default {
       },
       S.stand(...top, 0, (t) => ({ turn: t * -16 })),
     );
-    S.spot(
-      'kalshi',
-      ...top,
-      2.2,
-      'Kalshi',
-      'It will grow out of the sports analysis research. For now: a lookout, and a lot of lines.',
-    );
+    S.spot('kalshi', ...top, 2.2);
 
     // ---- The hillside ----
     S.scatter(
@@ -185,14 +179,6 @@ export default {
       [-29, 14, 'orange'],
     ])
       S.put(la, lo, lo * 9, 0.9, (m) => folk(m, c, lo > 10 ? 0.7 : 0.2));
-    S.spot(
-      'terraces',
-      -12,
-      -8,
-      0.6,
-      'The terraces',
-      'One step up or down for every price. These are made up; the real ones come later.',
-    );
 
     // ---- Where the next steps go: a crane at the edge of the finished ground ----
     const edge = [latOf(26) + 8, -39];
@@ -226,14 +212,6 @@ export default {
       if (price[i] < price[low]) low = i;
       if (price[i] > price[high]) high = i;
     }
-    S.spot(
-      'the-line',
-      latOf(high),
-      high * W + W / 2,
-      1,
-      'The line',
-      'It goes all the way round. Most of it is still only a drawing.',
-    );
     // Somebody with a level, checking the lowest one.
     const spot = [latOf(low) - 9, low * W + 6];
     S.put(...spot, 0, 1, (m) => {
@@ -254,12 +232,5 @@ export default {
       folk(m, 'orange', 0.3);
       m.pop();
     });
-    S.spot(
-      'surveyor',
-      ...spot,
-      0.7,
-      'The surveyor',
-      'Measuring first. Sports Analysis, the planet next door, has to come before this moon does.',
-    );
   },
 };

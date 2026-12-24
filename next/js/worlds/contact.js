@@ -189,21 +189,6 @@ export default {
         (b) => crate(b.mat(c, 0.6, 0.95), 0.13, 0.13, 0.13),
         blink(p, every, 0.6, c === 'red' ? 1.1 : 0),
       );
-    mark(S, 'contact-ways', [0, 0.5, 1.5], 'The mailbox', 'Email is the fastest way to reach me.');
-    mark(
-      S,
-      'flag',
-      [0.75, 1.5, 0.4],
-      'The flag is up',
-      'Write about an internship, a project, or a card game that needs a sixth player.',
-    );
-    mark(
-      S,
-      'dish',
-      [0, 2, -0.42],
-      'Always listening',
-      'The comms satellite never stops turning its ear.',
-    );
-    mark(S, 'letters', [-1.4, 0.9, 2.4], 'Post', 'One more on its way in.');
+    mark(S, 'mailbox', [0, 0.5, 1.5]);
   },
 };

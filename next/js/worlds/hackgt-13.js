@@ -147,14 +147,7 @@ export default {
           .box(0.24, 0.16, 0.24),
       );
     }
-    S.spot(
-      'four-detectors-and-sixteen-experts',
-      14,
-      12,
-      1.6,
-      'Four detectors, sixteen experts',
-      'Four deep detectors make the score. Sixteen experts write down why.',
-    );
+    S.spot('four-detectors-and-sixteen-experts', 14, 12, 1.6);
 
     // ---- The first voice: a horn that hears everything ----
     S.put(-24, 122, 0, 1, (m) =>
@@ -191,14 +184,6 @@ export default {
       },
       S.stand(-24, 122, 0, (t) => ({ turn: t * 7 })),
     );
-    S.spot(
-      'hearsay',
-      -24,
-      122,
-      1.7,
-      'HEARSAY',
-      '1,671 clips, one number each: how likely is it that this voice is synthetic?',
-    );
 
     // ---- The third voice, whose rings are too even: a loudspeaker, not a mouth ----
     S.put(34, -112, 0, 1, (m) => {
@@ -219,14 +204,7 @@ export default {
             .cyl(r * 0.5, 0.03, 6)
             .pop();
     });
-    S.spot(
-      'false-alarm',
-      34,
-      -112,
-      1.5,
-      'Too even to be true',
-      'This voice is made up. Never accuse a real one: a false alarm costs four times a miss.',
-    );
+    S.spot('false-alarm', 34, -112, 1.5);
 
     // ---- dh squad's camp: one red hut, two tents, the four of them ----
     S.put(-34, -37, 180, 1, (m) => {
@@ -266,14 +244,6 @@ export default {
     ['cyan', 'violet', 'gold', 'red'].forEach((c, i) =>
       S.put(-26 - (i % 2), -42 + i * 3.4, 170, 1.8, (m) => person(m, c, i / 4)),
     );
-    S.spot(
-      'hackgt-13',
-      -33,
-      -36,
-      1.4,
-      'dh squad',
-      'My team at HackGT 13, where we took on the NSA’s HEARSAY challenge.',
-    );
 
     // ---- Reading the ice before believing it ----
     S.put(-6, -76, 180, 1, (m) => {
@@ -305,14 +275,7 @@ export default {
       (m) => m.mat('iron').cyl(0.08, 0.9, 5).at(0, 0.3, 0).mat('white').box(0.34, 0.22, 0.34),
       S.stand(-6, -76, 0, (t) => ({ turn: t * 90, lift: 0.1 + 0.08 * Math.sin(t * 0.8) })),
     );
-    S.spot(
-      'read-the-data-before-training-anything',
-      -6,
-      -76,
-      1.8,
-      'Read the data first',
-      'The test clips were about 17 dB noisier than the benchmark. Noise was what broke the detectors.',
-    );
+    S.spot('read-the-data-before-training-anything', -6, -76, 1.8);
 
     // ---- How it went: 0.140 against 0.076, then 0.179 against 0.153 ----
     S.put(50, 70, 0, 1, (m) =>
@@ -330,14 +293,7 @@ export default {
           .pop(),
       ),
     );
-    S.spot(
-      'results',
-      50,
-      70,
-      1.7,
-      'Shorter is better',
-      'Our error cost next to the best-known detector’s: for attacks it had seen, then for new ones.',
-    );
+    S.spot('results', 50, 70, 1.7);
 
     // ---- Sledges, and woods in a few clumps ----
     for (const [lo, h, c] of [

@@ -289,7 +289,7 @@ export class Renderer {
     this.shadowOn = true;
   }
 
-  begin(time, wells, stars, streaks, pull) {
+  begin(time, wells, stars, streaks, pull, deep) {
     const gl = this.gl;
     this.time = time;
     gl.disable(gl.BLEND);
@@ -313,7 +313,7 @@ export class Renderer {
     );
     gl.uniform2fv(u.uTan, this.tan);
     gl.uniform1f(u.uTime, time);
-    gl.uniform1f(u.uDeep, 74);
+    gl.uniform1f(u.uDeep, deep);
     gl.uniform2f(u.uHaze, 160 + Math.max(0, this.eye[1]) * 3, 1500 + Math.max(0, this.eye[1]) * 5);
     gl.uniform3fv(
       u.uWell,
@@ -322,6 +322,10 @@ export class Renderer {
     gl.uniform1fv(
       u.uPull,
       wells.map((w) => w.pull),
+    );
+    gl.uniform1fv(
+      u.uOwn,
+      wells.map((w) => w.own),
     );
     gl.uniform1i(u.uRow0, SPACE0);
     this.bind(0, this.wake ? this.wake[0].tex : this.flat, u.uWake);

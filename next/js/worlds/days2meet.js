@@ -416,14 +416,7 @@ export default {
         m.pop();
       }
     });
-    S.spot(
-      'best-field',
-      21,
-      8,
-      2.4,
-      'The best field',
-      'The greener a field, the more people are free. Every path leads to this one.',
-    );
+    S.spot('best-field', 21, 8, 2.4);
     paths.forEach((p, i) =>
       S.mover(
         (m) => {
@@ -469,14 +462,7 @@ export default {
         cottage(m, w, r),
       );
     });
-    S.spot(
-      'dates-and-times',
-      -13,
-      38,
-      2,
-      'Dates and times',
-      'The classic grid: days across, hours down, painted by dragging.',
-    );
+    S.spot('dates-and-times', -13, 38, 2);
     // Someone is painting a column right now.
     S.mover(
       (m) => {
@@ -524,14 +510,7 @@ export default {
       [46, -41],
     ])
       S.put(la, lo, la * 40, 1.2, bale);
-    S.spot(
-      'the-details-that-make-it-usable',
-      37,
-      -45,
-      1.4,
-      'An open gate',
-      'No accounts here: type a name and start marking.',
-    );
+    S.spot('the-details-that-make-it-usable', 37, -45, 1.4);
 
     // ---- The granary: small, and shut properly ----
     S.put(-27, -34, -30, 1.15, (m) => {
@@ -566,14 +545,7 @@ export default {
       },
       S.hover(-27, -34, 0, S.k * 1.95, -14, { bob: 0, scale: 1.2 }),
     );
-    S.spot(
-      'security-on-purpose',
-      -27,
-      -34,
-      1.7,
-      'The granary',
-      'Names and email addresses deserve a lock. I wrote up a security audit before launch.',
-    );
+    S.spot('security-on-purpose', -27, -34, 1.7);
 
     // ---- The mill turns when the water comes, not every five seconds ----
     const bankLon = west(3) + 7.4;
@@ -602,14 +574,6 @@ export default {
       S.stand(3, west(3) + 2.6, 0),
       { rotor: [0.42, -28] },
     );
-    S.spot(
-      'no-polling',
-      3,
-      bankLon,
-      1.4,
-      'The mill',
-      'Answers load with the page and refresh when you ask, not every five seconds.',
-    );
 
     // ---- Windmills: the Event Planner's hill ----
     for (const [i, la, lo, k] of [
@@ -620,14 +584,7 @@ export default {
       S.put(la, lo, 330, k, mill);
       S.mover(sails, S.stand(la, lo, 330, undefined, k), { rotor: [1.05, 24 + i * 5] });
     }
-    S.spot(
-      'event-planner',
-      -23,
-      126,
-      2,
-      'Mill hill',
-      'The Event Planner can move the dates; the answers people already gave move with them.',
-    );
+    S.spot('event-planner', -23, 126, 2);
 
     // ---- That weekend in October ----
     S.scatter(
@@ -685,14 +642,7 @@ export default {
       S.put(la, lo, [150, 20, 260][i], 1.15, (m) =>
         folk(m, ['red', 'white', 'green'][i], (i * 0.37) % 1),
       );
-    S.spot(
-      'dates-only',
-      11,
-      172,
-      1.2,
-      'That weekend in October',
-      'Dates only: a month where people mark whole days. No times, no time zones.',
-    );
+    S.spot('dates-only', 11, 172, 1.2);
 
     // ---- Winter break, at the top ----
     S.put(80, 10, 0, 1.15, (m) => {
@@ -719,14 +669,6 @@ export default {
         size: [1, 1.6],
       },
       (m, k) => fir(m, k, k > 0.6 ? 'snow' : 'forest'),
-    );
-    S.spot(
-      'winter-break',
-      80,
-      10,
-      1.3,
-      'Winter break',
-      'Whole days count here: hours are meaningless up at the cabin.',
     );
 
     // ---- Woods, farms, boats, birds ----

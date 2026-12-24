@@ -106,14 +106,7 @@ export default {
       (m) => school(m, 5, 3, 0.5, (q, r) => fish(q, 'orange', r - 0.4, 0.62)),
       round(S, 14, 8, 29, 6, { lift: 0.08 }),
     );
-    S.spot(
-      'harbour',
-      20,
-      4,
-      1.2,
-      'The first harbour',
-      'This will be a home for playing Canadian Fish online, beyond a single room code.',
-    );
+    S.spot('harbour', 20, 4, 1.2);
 
     // ---- The crane at the edge, lowering the next piece of coast ----
     const C = [16, 55],
@@ -150,13 +143,6 @@ export default {
         turn: { y: Math.sin(t * 0.5) * 20, z: Math.sin(t * 0.9) * 3 },
       })),
     );
-    S.spot(
-      'crane',
-      ...C,
-      2.6,
-      'Under construction',
-      'Planned: nothing is built yet, however busy the crane looks.',
-    );
 
     // ---- The barge, bringing more of it ----
     S.mover(
@@ -178,14 +164,6 @@ export default {
           m.push().at(0, 0.24, z).mat(c, -0.2).box(0.56, 0.26, 0.44).pop();
       },
       round(S, 14, 8, 34, -2.4, { lift: 0.05, bob: 0.01, at: 60 }),
-    );
-    S.spot(
-      'barge',
-      -12,
-      12,
-      0.8,
-      'On its way',
-      'It is the step after the demo, which is the big ocean next door and can be played today.',
     );
 
     // ---- Things that exist only as outlines ----
@@ -259,22 +237,6 @@ export default {
             [x, y, 0.5],
           ]);
       });
-    S.spot(
-      'drawing',
-      30,
-      -130,
-      1,
-      'Still on paper',
-      'Past the edge there is only the drawing: a round table, six boats, and where the coast might go.',
-    );
-    S.spot(
-      'outline',
-      -22,
-      150,
-      2,
-      'A light for later',
-      'Nothing here is switched on. Come back when the lines have been filled in.',
-    );
     // The pen: small lights running along the grid, drawing it again and again.
     for (const [i, [axis, sp]] of [
       [[0, 1, 0], 9],

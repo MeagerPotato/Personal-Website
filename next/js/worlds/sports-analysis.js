@@ -308,14 +308,7 @@ export default {
         folk(m, 'orange', (i * 0.37) % 1);
         m.at(0, 0.45, 0).mat('gold', 0.6).box(0.22, 0.08, 0.22);
       });
-    S.spot(
-      'sports-analysis',
-      19,
-      0,
-      1.9,
-      'Sports Analysis',
-      'Research I want to do. It is still a plan, so the stadium is only half here.',
-    );
+    S.spot('sports-analysis', 19, 0, 1.9);
 
     // ---- On the drawing: two hoops, a net and a grandstand, still only in outline ----
     const at2 = (c, a, x, y) => {
@@ -352,30 +345,6 @@ export default {
       for (const x of [-1.3, 1.3])
         m.beam([x, 0.08, 0.4], [x, 0.6, -0.32], 0.1).beam([x, 0, -0.32], [x, 0.6, -0.32], 0.1);
     });
-    S.spot(
-      'track',
-      -14,
-      108,
-      0.7,
-      'A track, on paper',
-      'Every line here is a plan. This page fills in when the work starts.',
-    );
-    S.spot(
-      'diamond',
-      30,
-      162,
-      0.7,
-      'A diamond, on paper',
-      'I would like to start from a question here, not from a product.',
-    );
-    S.spot(
-      'court',
-      -26,
-      -128,
-      1,
-      'A court, on paper',
-      'The hoops are up, in outline. The data comes later.',
-    );
 
     // ---- A telescope for the moon next door ----
     S.put(-44, 48, 20, 1.2, (m) => {
@@ -400,14 +369,6 @@ export default {
       folk(m, 'green', 0.7);
       m.pop();
     });
-    S.spot(
-      'kalshi-lookout',
-      -44,
-      48,
-      1.3,
-      'The lookout',
-      'The moon up there is Kalshi: a project that grows out of this research.',
-    );
 
     // ---- Two balls in play: one between the pitch and the stadium, one over the court ----
     const flight = (a, b, up, sec, paint) => {

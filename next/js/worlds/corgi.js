@@ -229,14 +229,7 @@ export default {
       line.pop();
     }
     line.pop();
-    S.spot(
-      'corgi',
-      Math.asin(here[1]) / RAD,
-      Math.atan2(here[0], here[2]) / RAD,
-      1.6,
-      'Corgi Hackathon',
-      'At Y Combinator’s Startup School, summer 2026. The planet is a tennis ball, naturally.',
-    );
+    S.spot('corgi', Math.asin(here[1]) / RAD, Math.atan2(here[0], here[2]) / RAD, 1.6);
 
     // ---- RunItBack: a photo you can walk into ----
     S.put(...at('frame', 2), 0, 1.25, (m) => {
@@ -364,13 +357,7 @@ export default {
         )
         .pop();
     });
-    S.spot(
-      'runitback',
-      ...at('frame'),
-      1.9,
-      'RunItBack',
-      'It turns a single photo into a 3D place you can step into.',
-    );
+    S.spot('runitback', ...at('frame'), 1.9);
 
     // ---- Twelve stones, one an hour ----
     for (let i = 0; i < 12; i++) {
@@ -387,13 +374,6 @@ export default {
         .at(0, 0.12, 0)
         .mat('gold', 0.2)
         .beam([0, -0.1, 0.5], [0, 1, -0.5], 0.17),
-    );
-    S.spot(
-      'twelve-hours',
-      ...at('stones'),
-      1.4,
-      'Twelve hours',
-      'All the time there was to build it. One stone for each.',
     );
 
     // ---- Kennels ----
@@ -445,13 +425,6 @@ export default {
       post(m, 1.1);
       m.pop();
     });
-    S.spot(
-      'kennels',
-      ...at('home'),
-      1.6,
-      'Good dogs',
-      'One is asleep. The other has been running since the hackathon ended.',
-    );
 
     // ---- Fifth of a thousand ----
     S.put(...at('steps'), 180, 1.5, (m) => {
@@ -473,13 +446,7 @@ export default {
       S.put(...at('steps', 7 + (i % 2) * 2.4, (i - 5) * 1.9), 0, 1.8, (m) =>
         person(m, ['cyan', 'white', 'pink', 'orange'][i % 4], hash(i, 3)),
       );
-    S.spot(
-      'fifth-place',
-      ...at('steps'),
-      1.8,
-      'Fifth of more than 1,000',
-      'RunItBack placed 5th of more than 1,000 competitors.',
-    );
+    S.spot('fifth-place', ...at('steps'), 1.8);
 
     // ---- Remembering ----
     S.put(...at('bench'), 0, 1.5, (m) => {
@@ -511,13 +478,7 @@ export default {
       }
     });
     S.put(...at('bench', -1, 6), 0, 1, (m) => post(m, 0.9));
-    S.spot(
-      'reminiscence',
-      ...at('bench'),
-      1.8,
-      'A place to remember',
-      'RunItBack is for reminiscence therapy, for people living with dementia.',
-    );
+    S.spot('reminiscence', ...at('bench'), 1.8);
 
     // ---- The write-up, on its way ----
     S.put(...at('post'), 180, 1.4, (m) => {
@@ -560,7 +521,6 @@ export default {
         .pop();
     });
     S.put(...at('post', 4, -6), 0, 1, (m) => post(m, 0.9));
-    S.spot('write-up', ...at('post'), 1.4, 'The write-up', 'It is on its way. The dog is faster.');
 
     // ---- Hedges, woods, and dandelions the size of trees ----
     const hedge = (la, lo, la1, lo1) => {

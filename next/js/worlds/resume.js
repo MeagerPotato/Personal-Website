@@ -4,15 +4,8 @@ import { compose, len, RAD } from '../math.js';
 import { dish, rocket } from '../models.js';
 
 /** A landmark at a point in the station's own space (for worlds with size: 1). */
-export const mark = (S, id, p, title, text) =>
-  S.spot(
-    id,
-    Math.asin(p[1] / len(p)) / RAD,
-    Math.atan2(p[0], p[2]) / RAD,
-    len(p) - S.R,
-    title,
-    text,
-  );
+export const mark = (S, id, p) =>
+  S.spot(id, Math.asin(p[1] / len(p)) / RAD, Math.atan2(p[0], p[2]) / RAD, len(p) - S.R);
 /** Turned by a degrees round the axis, at a point, as big as `scale`. */
 export const turned = (a, p = [0, 0, 0], scale = 1) => {
   const c = Math.cos(a * RAD),
@@ -48,37 +41,13 @@ export const blink =
 
 const DAY = 96,
   RING = 3.55;
+/** The five sections of the page, and the colour of each one's district. */
 const SECTIONS = [
-  [
-    'resume-education',
-    'Education',
-    'Aerospace engineering at UC Berkeley, expected May 2030.',
-    'cyan',
-  ],
-  [
-    'resume-experience',
-    'Experience',
-    'From an Air Force research lab to a fruit fly’s sense of direction.',
-    'orange',
-  ],
-  [
-    'resume-leadership',
-    'Leadership',
-    'CyberPatriot, robotics, rockets and a preparedness club.',
-    'red',
-  ],
-  [
-    'resume-skills',
-    'Skills',
-    'C++ and Python, SolidWorks and Fusion, a lathe and a mill.',
-    'green',
-  ],
-  [
-    'resume-awards',
-    'Awards',
-    'Two national finals at CyberPatriot, and 5th of more than 1,000 at a hackathon.',
-    'gold',
-  ],
+  ['education', 'cyan'],
+  ['experience', 'orange'],
+  ['leadership', 'red'],
+  ['skills', 'green'],
+  ['awards', 'gold'],
 ];
 
 export default {
@@ -121,7 +90,7 @@ export default {
           .mat('gold', 0.2, bay === 3 ? 0 : 0.95)
           .box(0.36, 0.15, 0.012)
           .pop();
-        m.push().at(0, 0.325, 3.52).mat(sec[3], -0.2).box(0.57, 0.014, 0.24).pop();
+        m.push().at(0, 0.325, 3.52).mat(sec[1], -0.2).box(0.57, 0.014, 0.24).pop();
         m.push().at(0, -0.06, 3.09).mat('gold', -0.4, 0.95).box(0.28, 0.13, 0.012).pop();
       } else m.push().at(0, 0.3, RING).mat('red', 0.4, 0.95).box(0.12, 0.12, 0.12).pop();
       m.pop();
@@ -357,9 +326,9 @@ export default {
     );
     S.mover((c) => crate(c.mat('red', 0.4, 0.95), 0.14, 0.14, 0.14), blink([0, -2.4, 0], 2.4, 0.5));
 
-    SECTIONS.forEach(([id, title, text], k) => {
+    SECTIONS.forEach(([id], k) => {
       const a = (k * 8 + 4) * 9 * RAD;
-      mark(S, id, [Math.sin(a) * RING, 1, Math.cos(a) * RING], title, text);
+      mark(S, id, [Math.sin(a) * RING, 1, Math.cos(a) * RING]);
     });
   },
 };

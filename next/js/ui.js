@@ -57,6 +57,12 @@ export class UI {
       const on = app.sound.toggle();
       $('#sound').setAttribute('aria-pressed', on);
     });
+    this.page.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-spot]');
+      if (!el) return;
+      this.app.sound.tick();
+      this.app.see(this.app.focus?.id === el.dataset.spot ? null : el.dataset.spot);
+    });
     this.text.addEventListener('scroll', () => this.read(), { passive: true });
     this.edges = $('#edges');
     this.away = new Map();
@@ -67,20 +73,19 @@ export class UI {
   // ---- the list beside the star map ----
   fill() {
     $('#systems').innerHTML = listHtml();
-    this.list.addEventListener('pointerover', (e) => {
-      const a = e.target.closest('[data-b]');
+    // What is pointed at in the text lights up in the sky.
+    const light = (e) => {
+      const a = e.target.closest?.('[data-b]');
       this.app.hot = a ? BODY[a.dataset.b] : null;
-    });
-    this.list.addEventListener('pointerleave', () => {
-      this.app.hot = null;
-    });
-    this.list.addEventListener('focusin', (e) => {
-      const a = e.target.closest('[data-b]');
-      if (a) this.app.hot = BODY[a.dataset.b];
-    });
-    this.list.addEventListener('focusout', () => {
-      this.app.hot = null;
-    });
+    };
+    for (const el of [this.list, this.page]) {
+      el.addEventListener('pointerover', light);
+      el.addEventListener('focusin', light);
+      for (const type of ['pointerleave', 'focusout'])
+        el.addEventListener(type, () => {
+          this.app.hot = null;
+        });
+    }
   }
 
   // ---- what is open ----
@@ -89,6 +94,7 @@ export class UI {
       b = id && BODY[id],
       space = b ? b.space : 'home';
     this.root.dataset.view = view;
+    this.part = null;
     this.root.dataset.space = space;
     paint(this.root, space);
     this.tip.hidden = true;
@@ -99,7 +105,7 @@ export class UI {
     $('#title').inert = view !== 'home';
     document.title = p
       ? id === 'about'
-        ? 'About Allen'
+        ? 'About me'
         : id === 'resume'
           ? 'Resume, Allen'
           : p.title + ', Allen'
@@ -108,7 +114,7 @@ export class UI {
         : 'Allen';
     for (const a of document.querySelectorAll('#top nav a')) {
       const mine = a.hash.slice(1),
-        on = mine === id || (mine === 'projects' && (view === 'map' || (p && p.kind !== 'page')));
+        on = mine === id || (mine === 'projects' && (view === 'map' || (p && space !== 'home')));
       if (on) a.setAttribute('aria-current', mine === id ? 'page' : 'true');
       else a.removeAttribute('aria-current');
     }
@@ -142,15 +148,16 @@ export class UI {
   // ---- landmarks ----
   marks(spots) {
     for (const p of this.pins) p.el.remove();
-    this.pins = spots.map((s) => {
+    this.pins = spots.filter(wordsOf).map((s) => {
       const el = h(
         'button',
         { type: 'button', className: 'pin' },
-        h('span', { textContent: s.title }),
+        h('span', { textContent: wordsOf(s)[0] }),
       );
       el.addEventListener('click', () => {
         this.app.sound.tick();
         this.app.see(this.app.focus === s ? null : s.id);
+        if (this.app.focus) this.turnTo(s.id);
       });
       el.addEventListener('pointerenter', () => {
         this.over = s;
@@ -167,20 +174,13 @@ export class UI {
       $('#pins').append(el);
       return { s, el };
     });
-    const box = $('.spots', this.page);
-    if (!box || !spots.length) return;
-    box.hidden = false;
-    $('ul', box).replaceChildren(
-      ...spots.map((s) => {
-        const b = h('button', { type: 'button', textContent: s.title });
-        b.addEventListener('click', () => {
-          this.app.sound.tick();
-          this.app.see(s.id);
-        });
-        b.dataset.spot = s.id;
-        return h('li', {}, b, h('p', { textContent: s.text }));
-      }),
-    );
+  }
+  /** Its place in the text, when it was chosen on the globe. */
+  turnTo(id) {
+    const el = $(`[data-spot="${id}"], [data-part="${id}"]`, this.page);
+    if (el && el.dataset.part) this.part = id;
+    this.sent = performance.now() + 300; // that is no reading
+    if (el) el.scrollIntoView({ block: el.dataset.part ? 'start' : 'nearest' });
   }
   saw(spot) {
     for (const p of this.pins) p.el.setAttribute('aria-pressed', p.s === spot);
@@ -190,6 +190,7 @@ export class UI {
   }
   /** Scrolling to a part of the text turns the world to the place it is about. */
   read() {
+    if (performance.now() < this.sent || !$('[data-part]', this.page)) return;
     const top = this.text.getBoundingClientRect().top,
       half = this.text.clientHeight * 0.45;
     let now = null;
@@ -198,9 +199,7 @@ export class UI {
     if (this.text.scrollTop < 40) now = null;
     if (now === this.part) return;
     this.part = now;
-    const key = PLACES[now] || now,
-      w = this.app.worlds[this.app.id];
-    if (w && this.app.view === 'at') this.app.see(w.spots.some((s) => s.id === key) ? key : null);
+    if (this.app.view === 'at') this.app.see(now);
   }
 
   /** What the panels cover, in CSS pixels. */
@@ -215,8 +214,8 @@ export class UI {
         ? { left: 0, right: 0, bottom: 0 }
         : wide
           ? view === 'map'
-            ? { left: w + 24, right: 0, bottom: 0 }
-            : { left: 0, right: w + 24, bottom: 0 }
+            ? { left: w, right: 0, bottom: 0 }
+            : { left: 0, right: w, bottom: 0 }
           : { left: 0, right: 0, bottom: t };
       this.at = innerWidth + 'x' + innerHeight;
     }
@@ -314,9 +313,10 @@ export class UI {
       x0 = room.left,
       y1 = H - (view === 'fly' ? 84 : room.bottom); // clear of the hint and the Map key
     const flying = view === 'fly' && !app.ship.trip,
-      map = view === 'map' && app.map.x > 0.85;
-    // Who chooses a place first. In a low window there is not room for all: there the systems do.
-    if (this.low !== (this.low = H < 500))
+      sun = view === 'at' && BODY[app.id].kind === 'sun',
+      map = sun ? app.whole.x > 0.85 : view === 'map' && app.map.x > 0.85;
+    // Who chooses a place first. In a small window there is not room for all: there the systems do.
+    if (this.low !== (this.low = H < 500 || W < 1100))
       this.order.sort((a, b) => rank(a.b, this.low) - rank(b.b, this.low));
     for (const l of this.order) {
       const e = by.get(l.b),
@@ -324,11 +324,16 @@ export class UI {
       let on =
         e.on &&
         e.w > 0 &&
-        ((map && (app.wide || l.b.kind === 'sun' || l.b.id === 'about')) ||
+        ((map &&
+          (sun
+            ? l.b.space === app.id && l.b.id !== app.id
+            : app.wide || l.b.kind === 'sun' || l.b.id === 'about')) ||
           (flying && e.d < far && e.px > 5 && !covered(app, e)) ||
           (app.hot === l.b && view !== 'home'));
       if (
         view === 'at' &&
+        !sun &&
+        l.b.space === BODY[app.id].space &&
         l.b.id !== app.id &&
         !app.ship.trip &&
         e.on &&
@@ -374,13 +379,13 @@ export class UI {
           for (const q of app.seen)
             if (q.b.around === l.b.id)
               reach = Math.max(reach, Math.hypot(q.x - e.x, (q.y - e.y) / tilt) * tilt + q.px);
-          tries.push([e.x, e.y - reach - l.h - 6], [e.x, e.y + reach + 6]);
+          tries.push([e.x, e.y - reach - l.h - 26], [e.x, e.y + reach + 26]); // room for a planet's name between
         }
         // Where it was, if that will still do; else the first free place. On the map a system or a
         // planet gets its name even with no place free: where it hides the least of a neighbour, but
         // never over another name.
         const all = map ? tries.length : flying ? 2 : 1,
-          must = map && (l.b.kind === 'sun' || l.b.kind === 'planet');
+          must = map && (l.b.kind === 'sun' || (l.b.kind === 'planet' && !(H < 500 && !sun)));
         let x,
           y,
           box,
@@ -407,6 +412,12 @@ export class UI {
                   q.px * 0.9 -
                     Math.hypot(q.x - clamp(q.x, c[0], c[2]), q.y - clamp(q.y, c[1], c[3])),
                 );
+          // Nor nearer to another world than to its own: it would read as that one's name.
+          if (map && l.b.kind !== 'sun') {
+            const from = (q) => Math.hypot(a - q.x, b + l.h / 2 - q.y) - q.px,
+              own = from(e);
+            for (const q of app.seen) if (q !== e && q.on) over = Math.max(over, own - from(q));
+          }
           if (over && over > least - 4) continue; // not back and forth between two like it
           least = over;
           on = true;
@@ -471,8 +482,7 @@ export class UI {
           h(
             'div',
             {},
-            h('strong', { textContent: shown.s.title }),
-            h('span', { textContent: shown.s.text }),
+            ...wordsOf(shown.s).map((t, i) => h(i ? 'span' : 'strong', { textContent: t })),
           ),
         );
         this.tw = this.tip.offsetWidth;
@@ -516,16 +526,12 @@ const hidden = (app, e) => {
   const m = app.seen.find((q) => q.b.id === app.id);
   return m && e.d > m.d && Math.hypot(e.x - m.x, e.y - m.y) < m.px + e.px * 0.6;
 };
-/** Parts of a text whose place on the world goes by another name. */
-const PLACES = {
-  rockets: 'pad',
-  security: 'troy',
-  robots: 'troy',
-  work: 'raytheon',
-  community: 'preparedness',
+/** What a landmark says: its title, and a line about it. Null for one that is only looks. */
+const wordsOf = (s) => {
+  const p = PAGES[s.world];
+  return p.spots?.[s.id] || (p.parts?.[s.id] ? [p.parts[s.id].title] : null);
 };
-const RESUME = 'https://allenkh.com/allen-hsieh-resume.pdf';
-const CONTACT = `<p class="mail"><a id="mail" href="mailto:allen@allenkh.com">allen@allenkh.com</a></p><p class="keys"><button type="button" class="key" id="copy">Copy the address</button><a class="key quiet" href="https://github.com/MeagerPotato" target="_blank" rel="noopener">GitHub</a><a class="key quiet" href="https://www.linkedin.com/in/allenkhsieh" target="_blank" rel="noopener">LinkedIn</a></p>`;
+const CONTACT = `<p class="mail"><a id="mail" href="mailto:allen@allenkh.com">allen@allenkh.com</a></p><p class="keys"><button type="button" class="key" id="copy">Copy the address</button></p><p class="keys"><a class="key quiet" href="https://github.com/MeagerPotato" target="_blank" rel="noopener">GitHub</a><a class="key quiet" href="https://www.linkedin.com/in/allenkhsieh" target="_blank" rel="noopener">LinkedIn</a></p>`;
 /** The colours of the space we are in, for the panels. */
 function paint(root, space) {
   SPACES[space].forEach((c, i) => root.style.setProperty('--s' + i, c));
@@ -539,30 +545,50 @@ function listHtml() {
       `<section data-space="${s}"><h2><a href="#${s}" data-b="${s}">${esc(nameOf(BODY[s]))}</a></h2><ul>${inside(s).map(row).join('')}</ul></section>`,
   ).join('');
 }
-/** What this world is, for the strip over its text. */
+/** Where this world is, for the strip over its text. */
 const whereHtml = (p, b) =>
-  b.around
-    ? `${b.kind === 'moon' ? 'A moon of' : 'Orbits'} <a href="#${b.around}">${esc(nameOf(BODY[b.around]))}</a>`
-    : b.kind === 'sun'
-      ? 'A solar system'
-      : 'My home planet';
-/** A page: its text, its facts and what goes round it. */
+  b.kind === 'sun'
+    ? '<a href="#projects">All projects</a>'
+    : b.around
+      ? `${b.kind === 'moon' ? 'A moon of' : 'Orbits'} <a href="#${b.around}">${esc(nameOf(BODY[b.around]))}</a>`
+      : 'Home planet';
+const key = ([t, u], i) =>
+  `<a class="key${i ? ' quiet' : ''}" href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const facts = (rows) =>
+  `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+const jobHtml = (j) =>
+  `<li><h3>${esc(j.role)}</h3><p class="at">${esc(j.at)}<span>${j.when}</span></p>${j.did.length ? `<ul>${j.did.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}</li>`;
+/** A page: one line on what it is, its facts, its landmarks and what goes round it. */
 function pageHtml(p, b) {
-  const kids = inside(b.id).filter((k) => PAGES[k.id] && PAGES[k.id].kind === 'project');
-  const facts = [
-    ['Status', p.status],
-    ['When', p.when],
-    ['Role', p.role],
-    ['Built with', p.stack && p.stack.join(', ')],
-  ].filter(([, v]) => v);
+  const kids = inside(b.id).filter((k) => k.kind !== 'station'),
+    rows = [
+      ['Status', [p.status, p.when].filter(Boolean).join(', ')],
+      ['Role', p.role],
+      ['Built with', p.stack],
+    ].filter(([, v]) => v),
+    links = p.links;
   return `<header><h1 tabindex="-1">${esc(p.title)}</h1>${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}</header>
-    ${p.id === 'contact' ? CONTACT : ''}${p.id === 'resume' ? `<p class="keys"><a class="key" href="${RESUME}" target="_blank" rel="noopener">Open the PDF</a></p>` : ''}
-    ${p.links && p.links.length ? `<p class="keys">${p.links.map(([t, u], i) => `<a class="key${i ? ' quiet' : ''}" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</p>` : ''}
-    ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-    ${p.parts.map((s) => `<section${s.id ? ` data-part="${s.id}"` : ''}>${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${s.html}</section>`).join('')}
-    ${kids.length ? `<section class="kids"><h2>${b.kind === 'sun' ? 'Around this sun' : 'Its moons'}</h2><ul>${kids.map((k) => `<li><a href="#${k.id}">${esc(nameOf(k))}</a><p>${esc(PAGES[k.id].summary)}</p></li>`).join('')}</ul></section>` : ''}
-    <section class="spots" hidden><h2>${b.kind === 'station' ? 'Look closer' : 'On the surface'}</h2><ul></ul></section>`;
+    ${b.id === 'contact' ? CONTACT : ''}${links ? `<p class="keys">${links.map(key).join('')}</p>` : ''}
+    ${rows.length ? facts(rows) : ''}
+    ${Object.entries(p.parts || {})
+      .map(
+        ([id, s]) =>
+          `<section data-part="${id}"><h2>${s.title}</h2>${s.jobs ? `<ol class="cv">${s.jobs.map(jobHtml).join('')}</ol>` : facts(s.facts)}</section>`,
+      )
+      .join('')}
+    ${kids.length ? `<section class="kids">${b.kind === 'sun' ? '' : '<h2>Its moons</h2>'}${kidsHtml(kids)}</section>` : ''}
+    ${p.spots ? `<section class="spots"><ul>${Object.entries(p.spots).map(spotHtml).join('')}</ul></section>` : ''}`;
 }
+const kidsHtml = (kids) =>
+  `<ul>${kids
+    .map((k) => {
+      const moons = k.kind === 'planet' && inside(k.id);
+      return `<li><a href="#${k.id}" data-b="${k.id}">${esc(nameOf(k))}</a>${PAGES[k.id].summary ? `<p>${esc(PAGES[k.id].summary)}</p>` : ''}${moons.length ? kidsHtml(moons) : ''}</li>`;
+    })
+    .join('')}</ul>`;
+/** A landmark in the list: it turns the globe, or with a # it leads to another world. */
+const spotHtml = ([id, [title, text]]) =>
+  `<li>${id[0] === '#' ? `<a href="${id}">${esc(title)}</a>` : `<button type="button" data-spot="${id}">${esc(title)}</button>`}<p>${esc(text)}</p></li>`;
 function wire(page) {
   const copy = $('#copy', page);
   if (copy)

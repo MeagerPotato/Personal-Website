@@ -15,6 +15,7 @@ import {
   sizeOf,
   spaceAt,
   ringOf,
+  extent,
   viewYaw,
   wallsAt,
 } from './galaxy.js';
@@ -75,6 +76,9 @@ class App {
     this.t = START;
     this.low = 0; // which step of how fine it is, 0 the best; fit() decides
     this.map = { x: 0, v: 0 }; // 0 down among the planets, 1 on the star map
+    this.quiet = { x: 0, v: 0 };
+    this.apart = Object.fromEntries(Object.keys(SYSTEMS).map((k) => [k, 0]));
+    this.whole = { x: 0, v: 0 }; // 1 on a sun's page, which shows its whole system
     this.worlds = {};
     this.queue = [];
     for (const b of BODIES) if (b.kind !== 'sun') this.queue.push(b);
@@ -216,6 +220,7 @@ class App {
       const w = new World(await recipeOf(b.world || b.id, againOf(b)));
       w.phase = b.seed;
       this.worlds[b.id] = w.take(this.r, done);
+      for (const s of w.spots) s.world = b.id;
       if (b.id === this.id) this.ui.marks(w.spots);
     } catch (e) {
       this.missed(b, e);
@@ -377,6 +382,9 @@ class App {
       0.35,
       dt,
     );
+    const sun = this.id && BODY[this.id].kind === 'sun';
+    if (sun) this.system = this.id;
+    follow(this.whole, sun && done > 0.5 ? 1 : 0, this.calm || this.cut ? 0.01 : 0.6, dt);
     if (this.far && done >= 0.66) this.arrive();
     this.greet(dt, !ship.trip && !this.seen);
     this.look(dt, done);
@@ -478,9 +486,22 @@ class App {
       open = this.room(true),
       fit = (R, r) => (R * (H / 2)) / (tan * r);
     const dock = (b) => {
+      if (b.kind === 'sun') {
+        // The whole system, from the side the map shows it from.
+        const pitch = 47 * RAD,
+          { mid, reach } = extent(b, this.t);
+        return {
+          at: mid,
+          dist: Math.max(fit(reach, k.w * 0.42), fit(reach * 0.8, k.h * 0.42)),
+          yaw: 0,
+          pitch,
+          fov: FOV,
+          shift: this.shiftTo(k),
+        };
+      }
       const p = placeOf(b, this.t),
         pitch = (b.kind === 'station' ? 27 : 15) * RAD,
-        d = fit(b.R * (b.kind === 'station' ? 1.08 : b.kind === 'sun' ? 1.5 : 1), k.r),
+        d = fit(b.R * (b.kind === 'station' ? 1.08 : 1), k.r),
         f = this.focus,
         w = this.worlds[b.id];
       const yaw = this.clear(b, p, d, viewYaw(b, this.t), pitch),
@@ -667,7 +688,13 @@ class App {
     this.place = Object.keys(where).reduce((a, k) => (where[k] > where[a] ? k : a));
     if (map > 0) for (const k in where) where[k] = lerp(where[k], k === 'home' ? 1 : 0.12, map);
     r.space(where);
-    const wells = Object.values(SYSTEMS);
+    // At a world, the colours of the other systems keep back.
+    const { space } = BODY[this.id || 'about'];
+    follow(this.quiet, this.view === 'at' || this.view === 'home' ? 1 : 0, 0.6, dt);
+    const wells = Object.entries(SYSTEMS).map(([k, w]) => ({
+      ...w,
+      own: 1 + (k === space ? 0.4 : -0.5) * clamp(this.quiet.x),
+    }));
     if (!this.calm) {
       if (ship.speed > 3 && map < 0.5)
         r.push(ship.pos[0], ship.pos[2], ship.vel[0] * 0.55, ship.vel[2] * 0.55, 13);
@@ -678,9 +705,14 @@ class App {
     let main = null,
       best = 1e9;
     for (const b of BODIES) {
-      const p = placeOf(b, t, map),
+      const own = b.space === this.system ? Math.max(map, 0.75 * clamp(this.whole.x)) : map,
+        p = placeOf(b, t, own),
         d = len(sub(p, cam.eye)),
-        k = sizeOf(b, map, d) * (b.around === 'about' ? this.beside(b, p, dt) : 1),
+        whole = sizeOf(b, own, this.view === 'fly' || ship.trip ? d : 0),
+        k =
+          whole *
+          (b.around === 'about' ? this.beside(b, p, dt) : 1) *
+          (b.space === space ? 1 : 1 - this.apart[b.space]),
         R = b.R * k,
         px = (R * (this.H / 2)) / (Math.tan(cam.fov / 2) * d);
       const s = project(r.vp, p),
@@ -689,7 +721,7 @@ class App {
           k > 0.02 &&
           Math.abs(s.x - 0.5) < 0.5 + (px * 1.6) / this.W &&
           Math.abs(s.y - 0.5) < 0.5 + (px * 1.6) / this.H;
-      const e = { b, p, k, R, d, px, on, x: s.x * this.W, y: s.y * this.H, w: s.w };
+      const e = { b, p, k, R, d, px, on, whole, own, x: s.x * this.W, y: s.y * this.H, w: s.w };
       seen.push(e);
       if (b.kind !== 'sun' && on && px > 40 && d - R < best && this.worlds[b.id]) {
         best = d - R;
@@ -697,12 +729,13 @@ class App {
       }
     }
     this.seen = seen;
+    this.part(seen, dt);
     const sunFor = (e) => {
       // Never only a night side: some of the light comes over our left shoulder. All of it when we
       // look closer at a landmark, and on the map.
       const s = sunOf(e.b),
         at = e.b.id === (this.id || 'about') && this.view !== 'fly' && this.view !== 'map';
-      const k = Math.max(at ? this.day.x : 0.62, map),
+      const k = Math.max(at ? this.day.x : 0.62, e.own),
         l = Math.min(len(sub(s, e.p)), 300);
       return this.lamp(e.p, s, k, Math.max(l, 60));
     };
@@ -710,7 +743,7 @@ class App {
       const w = this.worlds[e.b.id];
       if (!w || !e.on) continue;
       w.pos = e.p;
-      w.scale = e.k * (this.hot === e.b && this.view !== 'at' ? 1.05 : 1);
+      w.scale = e.k * (this.hot === e.b && (this.view !== 'at' || this.whole.x > 0.5) ? 1.05 : 1);
       w.turn(t);
     }
     if (main) {
@@ -722,7 +755,14 @@ class App {
       });
     }
     const fast = this.fast.x > 0.03 && !this.calm;
-    r.begin(t, wells, this.stars, fast && this.streaks, mulS(ship.vel, 0.16 * this.fast.x));
+    r.begin(
+      t,
+      wells,
+      this.stars,
+      fast && this.streaks,
+      mulS(ship.vel, 0.16 * this.fast.x),
+      lerp(74, 8, Math.max(map, clamp(this.whole.x))), // from above, each colour right under its sun
+    );
     for (const e of seen) {
       if (!e.on) continue;
       // Our pixels across half of it: with few of them, only its largest shapes.
@@ -772,7 +812,7 @@ class App {
         true,
         map,
       );
-    this.drawOrbits(seen, map);
+    this.drawOrbits(seen);
     r.points(this.trail);
     for (const e of seen) {
       if (!e.on) continue;
@@ -802,13 +842,33 @@ class App {
   beside(b, p, dt) {
     const s = project(this.r.vp, p),
       k = this.room(),
-      gone =
-        this.view === 'home' &&
-        this.wide &&
-        s.x * this.W < Math.max(k.x - k.r * 1.3, this.ui.words() + 64);
+      x = s.x * this.W,
+      gone = this.wide
+        ? this.view === 'home' && x < Math.max(k.x - k.r * 1.3, this.ui.words() + 100)
+        : this.view !== 'map' &&
+          this.view !== 'fly' &&
+          this.id !== b.id &&
+          Math.min(x, this.W - x) < 44;
     this.shy ||= {};
     const was = this.shy[b.id] ?? (gone ? 0 : 1);
     return (this.shy[b.id] = clamp(was + ((gone ? -1 : 1) * dt) / 0.45));
+  }
+  /** A far system that would touch the open world, or lie under the menu, is left out of its picture. */
+  part(seen, dt) {
+    const open = this.view === 'at' || (this.view === 'home' && !this.wide),
+      at = seen.find((e) => e.b.id === (this.id || 'about')),
+      near = new Set();
+    if (open && at.b.kind !== 'sun' && !this.ship.trip)
+      for (const e of seen) {
+        if (e.b.space === at.b.space || e.w <= 0) continue;
+        const r = ((e.b.R * e.whole * (this.H / 2)) / (Math.tan(this.cam.fov / 2) * e.d)) * 1.4,
+          was = this.apart[e.b.space] > 0 ? 24 : 0; // not in and out on the edge of it
+        if (r < 5 || e.x + r < 0 || e.y + r < 0) continue;
+        if (Math.hypot(e.x - at.x, e.y - at.y) < r + at.px * 1.08 + was || e.y - r < 60 + was)
+          near.add(e.b.space);
+      }
+    for (const k in this.apart)
+      this.apart[k] = clamp(this.apart[k] + ((near.has(k) ? 1 : -1) * dt) / 0.45);
   }
   /** Light for something at p: from `sun`, and a share k of it from over our left shoulder. */
   lamp(p, sun, k, far = 200) {
@@ -825,7 +885,10 @@ class App {
     this.shipSize = this.shipSize
       ? this.shipSize + ((ship.ring ? 0.62 * clamp(near, 0.34, 1.2) : 1) - this.shipSize) * 0.06
       : 0.7;
-    const m = ship.matrix(this.shipSize * (1 + map * 5), Math.sin(t * 1.9) * 0.12);
+    const m = ship.matrix(
+      this.shipSize * (1 + map * 5 + clamp(this.whole.x) * 1.6),
+      Math.sin(t * 1.9) * 0.12,
+    );
     r.model({ mesh: this.hull, m, sun, air: 0, lift: 0.4 });
     if (all && ship.thrust > 0.05) {
       const k =
@@ -838,7 +901,7 @@ class App {
       r.model({ mesh: this.flame, m: tail, sun, air: 0, noShadow: true });
     }
   }
-  drawOrbits(seen, map) {
+  drawOrbits(seen) {
     const d = this.orbits.data,
       by = Object.fromEntries(seen.map((e) => [e.b.id, e]));
     let n = 0;
@@ -846,11 +909,16 @@ class App {
       if (!b.around) continue;
       const c = by[b.around],
         e = by[b.id];
-      if (c.d > 420 && map < 0.05) continue;
+      // From close by, only the orbits of the system we are in: the others are specks.
+      if (
+        e.own < 0.05 &&
+        (c.d > 420 || (this.view !== 'fly' && b.space !== BODY[this.id || 'about'].space))
+      )
+        continue;
       const r = Math.hypot(e.p[0] - c.p[0], e.p[2] - c.p[2]),
-        N = Math.round(clamp(r * (map > 0.5 ? 0.9 : 0.6), 20, 150)),
+        N = Math.round(clamp(r * (e.own > 0.5 ? 0.9 : 0.6), 20, 150)),
         row = M['space_' + b.space],
-        tone = lerp(3.6, 5, map);
+        tone = lerp(3.6, 5, e.own);
       const a0 = Math.atan2(e.p[0] - c.p[0], e.p[2] - c.p[2]),
         eye = this.cam.eye,
         to = norm(sub(c.p, eye)),

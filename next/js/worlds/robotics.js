@@ -417,14 +417,7 @@ export default {
         }),
       );
     });
-    S.spot(
-      'motion-profiling',
-      12,
-      14,
-      1.2,
-      'The big movement',
-      'Motion profiling, in C++: away slowly, steady in the middle, and a soft stop.',
-    );
+    S.spot('motion-profiling', 12, 14, 1.2);
     S.mover((m) => upright(m, 1.9, 12, 'orange'), S.stand(48, -20, 62), { rotor: [0.1, 9] });
     S.mover((m) => upright(m, 1.6, 10, 'steel'), S.stand(2, 100, 20), { rotor: [0.05, -12] });
     // The little train on the ring road.
@@ -510,14 +503,6 @@ export default {
         1,
         (m) => folk(m, i % 2 ? 'orange' : 'gold', (i * 0.37) % 1),
       );
-    S.spot(
-      'first-team',
-      24,
-      -58,
-      1.6,
-      'The first field',
-      'In 2023 I co-founded my school’s first VEX team, eleven of us, and became its lead programmer.',
-    );
 
     // ---- Knowing where you are ----
     const way = trail(
@@ -545,14 +530,7 @@ export default {
         return { scale: [k, 1, k] };
       }),
     );
-    S.spot(
-      'knowing-where-you-are',
-      -20,
-      -66,
-      0.9,
-      'The lost robot',
-      'When the wheels slip it guesses where it could be, many times over, and drops the guesses that do not fit.',
-    );
+    S.spot('knowing-where-you-are', -20, -66, 0.9);
 
     // ---- One team, three, seven, fourteen ----
     for (const [i, bays] of [1, 3, 7, 7, 7].entries())
@@ -588,14 +566,7 @@ export default {
       ],
       ['orange', 'white', 'blue'],
     );
-    S.spot(
-      'growing-a-program',
-      -26,
-      78,
-      1.1,
-      'The team garages',
-      'One team became three, then seven, then fourteen: more than 90 members now.',
-    );
+    S.spot('growing-a-program', -26, 78, 1.1);
 
     // ---- The arena ----
     S.put(
@@ -658,14 +629,7 @@ export default {
         scale: 1.1,
       })),
     );
-    S.spot(
-      'vex-worlds',
-      40,
-      122,
-      2.1,
-      'The arena',
-      'Four VEX Worlds qualifications, and National Division Finalist twice.',
-    );
+    S.spot('vex-worlds', 40, 122, 2.1);
 
     // ---- The summer camp ----
     for (let i = 0; i < 5; i++)
@@ -713,14 +677,7 @@ export default {
       ['gold', 'cyan', 'orange', 'white', 'red'],
     );
     S.put(-35.5, 14, 30, 1.2, (m) => robot(m, 'green', 'gold'));
-    S.spot(
-      'summer-camp',
-      -44,
-      10,
-      1.1,
-      'Robot camp',
-      'The program ran a robotics summer camp for more than 50 students.',
-    );
+    S.spot('summer-camp', -44, 10, 1.1);
 
     // ---- The line ----
     S.put(
@@ -811,14 +768,7 @@ export default {
           .beam([0, -0.05, 1.2], [0, -0.36, 1.2], 0.2),
       S.part(elbow, (t) => ({ at: [0, 1.25, -0.3], turn: { x: 4 + reach(t).dip * 9 } })),
     );
-    S.spot(
-      'awards',
-      4,
-      172,
-      1.4,
-      'The assembly line',
-      'National Build, Create and Inspire Awards, across the program.',
-    );
+    S.spot('awards', 4, 172, 1.4);
 
     // ---- What lies about ----
     S.scatter(

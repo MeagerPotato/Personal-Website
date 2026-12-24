@@ -358,14 +358,7 @@ export default {
         turn: { y: t * 45.8 + 90 },
       })),
     );
-    S.spot(
-      'fishai',
-      10,
-      8,
-      3.4,
-      'FishAI',
-      'Bots for Canadian Fish, a card game of hidden information, and the lab that measures them.',
-    );
+    S.spot('fishai', 10, 8, 3.4);
 
     // ---- The lab ----
     S.put(-24, 92, 20, 1.25, (m) => {
@@ -425,14 +418,7 @@ export default {
       },
       S.hover(-24, 92, 0.85, 1.3, 20, { bob: 0.05, scale: 1.1 }),
     );
-    S.spot(
-      'what-the-lab-found',
-      -24,
-      92,
-      1.6,
-      'The lab',
-      'Monet v1.0 won 58.38% of 14,400 games against SESTINA, a third-party bot. The test was registered before the games were played.',
-    );
+    S.spot('what-the-lab-found', -24, 92, 1.6);
 
     // ---- Three lines of bots: Bass in ice, Monet’s lilies, a temple for ATHENA ----
     S.put(44, -62, 35, 1.35, (m) => {
@@ -468,14 +454,7 @@ export default {
         .box(0.8, 0.5, 0.7, 0.6)
         .pop();
     });
-    S.spot(
-      'bass',
-      44,
-      -62,
-      1.7,
-      'Bass, on ice',
-      'The first line of bots is frozen at v2.0: nine play styles over one shared inference engine.',
-    );
+    S.spot('bass', 44, -62, 1.7);
     for (const [i, [x, y, r]] of [
       [0, 0, 1],
       [7, 3, 0.8],
@@ -518,14 +497,7 @@ export default {
         }
         m.at(0, 0.06, 0).mat('gold', 0.4, 0.95).box(0.17, 0.2, 0.17);
       });
-    S.spot(
-      'the-bots',
-      34,
-      62,
-      1.4,
-      'Monet’s water lilies',
-      'Monet is the current line. It copies a stronger bot’s choice, and a second network, trained on what wins, can overrule it.',
-    );
+    S.spot('the-bots', 34, 62, 1.4);
     S.put(-12, -112, 0, 1.25, (m) => {
       m.mat('stone', -1)
         .box(2.5, 0.14, 1.7)
@@ -552,14 +524,7 @@ export default {
         .pop();
       m.push().at(0.4, 0.42, 0).mat('violet', 0.6, 0.95).ball(0.26, 7).pop();
     });
-    S.spot(
-      'athena',
-      -12,
-      -112,
-      1.8,
-      'A temple for ATHENA',
-      'Next in line: a bot that learns its own play from game outcomes, from scratch. It is not finished.',
-    );
+    S.spot('athena', -12, -112, 1.8);
 
     // ---- Nine jellyfish, one bell of each style ----
     for (let i = 0; i < 9; i++)
@@ -597,14 +562,6 @@ export default {
           },
         ),
       );
-    S.spot(
-      'nine-styles',
-      -44,
-      -26,
-      1.6,
-      'Nine styles',
-      'Bass knew nine ways to play. One of them dominates, so the clever layer on top only paid for its own warm-up.',
-    );
 
     // ---- Twelve papers, standing in a ring ----
     for (let i = 0; i < 12; i++) {
@@ -633,14 +590,7 @@ export default {
             .pop(),
       );
     }
-    S.spot(
-      'how-it-is-built',
-      34,
-      160,
-      1,
-      'Twelve papers',
-      'A rules engine with no runtime dependencies, duplicate deals so that luck cancels out, and twelve papers on what came of it.',
-    );
+    S.spot('how-it-is-built', 34, 160, 1);
 
     // ---- Kelp, and drifting lights ----
     for (const [i, [lat, lon, reach, count]] of FORESTS.entries())

@@ -213,7 +213,7 @@ export default {
             .box(0.08, 0.16, 0.005)
             .pop();
       });
-    S.spot('berkeley', 24, 14, 2.6, 'UC Berkeley', 'Aerospace engineering, class of 2030.');
+    S.spot('berkeley', 24, 14, 2.6);
     // ---- The Fisher Lab, and what it studies ----
     S.put(44, -6, 30, 0.85, (m) => {
       m.mat('white')
@@ -263,14 +263,7 @@ export default {
       },
       S.hover(44, -6, 1.5, 0.8, 50),
     );
-    S.spot(
-      'fisher-lab',
-      44,
-      -6,
-      1.6,
-      'Fisher Lab',
-      'Student lab assistant: how a fruit fly’s compass finds its bearings again.',
-    );
+    S.spot('fisher-lab', 44, -6, 1.6);
     // ---- The bridge ----
     S.put(
       16,
@@ -305,7 +298,6 @@ export default {
       },
       0.02,
     );
-    S.spot('golden-gate', 16, -24, 2.1, 'The Golden Gate', 'Home is Berkeley, across the bay.');
     // ---- San Francisco ----
     [
       [2, -11, 0.9, 'slate'],
@@ -432,14 +424,7 @@ export default {
       },
       S.circle(-22, 30, 20, 1.9, 9, { bank: 14, bob: 0.15 }),
     );
-    S.spot(
-      'cal-aero',
-      -22,
-      30,
-      1.4,
-      'Cal Aero SAE',
-      'Avionics: a motor test jig, and a black box for turbulence.',
-    );
+    S.spot('cal-aero', -22, 30, 1.4);
     // ---- Raytheon ----
     S.put(-14, 118, 0, 1, (m) =>
       m
@@ -462,7 +447,7 @@ export default {
         S.stand(la, lo, 0, (t) => ({ turn: t * w }), k),
       );
     }
-    S.spot('raytheon', -14, 118, 1.4, 'Raytheon', 'Systems engineering intern, summer 2025.');
+    S.spot('raytheon', -14, 118, 1.4);
     // ---- Troy ----
     S.put(12, 150, -30, 1.25, (m) => {
       m.mat('wood', -0.5).box(1.1, 0.1, 0.56);
@@ -517,14 +502,7 @@ export default {
             .pop();
       });
     S.put(7, 147, 0, 1, (m) => flag(m, 0.9, 'gold'));
-    S.spot(
-      'troy',
-      12,
-      150,
-      1.9,
-      'Troy High School',
-      'Rockets, robots and CyberPatriot, for four years.',
-    );
+    S.spot('troy', 12, 150, 1.9);
     // ---- The preparedness club ----
     for (const [la, lo, k] of [
       [-34, -52, 1.2],
@@ -547,14 +525,7 @@ export default {
         person(m, ['green', 'orange', 'white'][i % 3], (i * 0.37) % 1),
       );
     S.put(-32.5, -55, 0, 1, (m) => flag(m, 0.9, 'green'));
-    S.spot(
-      'preparedness',
-      -34,
-      -52,
-      1.3,
-      'Troy Preparedness Club',
-      'Founder: about 150 students certified, more than 300 families reached.',
-    );
+    S.spot('preparedness', -34, -52, 1.3);
     // ---- Launch pad: the rocket you fly leaves from here ----
     S.put(-6, -76, 0, 1, (m) => {
       m.mat('stone', -0.3)
@@ -574,6 +545,7 @@ export default {
           .box(0.07, 0.07, 0.07)
           .pop();
     });
+    S.spot('pad', -6, -76, 1.9);
     // ---- Wind farm, lighthouse, forests, boats ----
     for (let i = 0; i < 7; i++) {
       const la = 36 + (i % 3) * 5,

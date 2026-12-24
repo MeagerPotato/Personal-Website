@@ -332,14 +332,7 @@ export default {
         return { turn: (k + f * f * (3 - 2 * f)) * 72 };
       }),
     );
-    S.spot(
-      'vault',
-      6,
-      16,
-      1,
-      'The round door',
-      'CyberPatriot: find the vulnerabilities, close them, and do not break the services the scenario needs.',
-    );
+    S.spot('vault', 6, 16, 1);
 
     // ---- A keep with a light on the points of every fort ----
     for (const f of FORTS)
@@ -371,14 +364,7 @@ export default {
         for (const i of [-0.5, 0, 0.5])
           m.push().turn('y', s).at(i, 0.12, 0.79).mat('gold', 0, 0.75).box(0.26, 0.22, 0.02).pop();
     });
-    S.spot(
-      'windows',
-      -22,
-      100,
-      1,
-      'The hall of panes',
-      'I was my team’s Microsoft Windows specialist for all four years, and earned the GIAC GFACT certification on the way.',
-    );
+    S.spot('windows', -22, 100, 1);
 
     // ---- The drill yard ----
     S.put(36, 172, 0, 0.95, (m) => {
@@ -402,14 +388,7 @@ export default {
         m.pop();
       }
     });
-    S.spot(
-      'instructor',
-      36,
-      172,
-      1,
-      'The drill yard',
-      'From 2024 to 2026 I taught Windows to middle and high school students in Troy High School’s program.',
-    );
+    S.spot('instructor', 36, 172, 1);
 
     // ---- Two silver spires ----
     S.put(-16, -104, 25, 0.95, (m) => {
@@ -427,14 +406,7 @@ export default {
           .ball(0.15, 6)
           .pop();
     });
-    S.spot(
-      'national-finals',
-      -16,
-      -104,
-      1.8,
-      'Two silver spires',
-      'Second place at the National Finals twice, in 2025 and 2026. CyberPatriot 17 had 1,406 teams.',
-    );
+    S.spot('national-finals', -16, -104, 1.8);
 
     // ---- The clock ----
     S.put(44, -66, 0, 1, (m) => {
@@ -480,14 +452,6 @@ export default {
           S.stand(44, -66, i * 90, () => ({}), 1),
           { rotor: [1.29, v] },
         );
-    S.spot(
-      'clock',
-      44,
-      -66,
-      2.2,
-      'Against the clock',
-      'Each team gets a set of deliberately broken computers, and a clock.',
-    );
 
     // ---- The network: a mast in the canal basins, and lights that carry messages between them ----
     for (const [i, [la, lo]] of BASINS.entries())
@@ -527,14 +491,7 @@ export default {
         },
       );
     }
-    S.spot(
-      'networking',
-      26,
-      110,
-      1.8,
-      'The basins',
-      'First in the Cisco Networking Challenge in both 2025 and 2026.',
-    );
+    S.spot('networking', 26, 110, 1.8);
 
     // ---- The breach, and the drones that are closing it ----
     const drone = (m) => {
@@ -561,14 +518,6 @@ export default {
       S.hover(-24, -42, 0.62, 0.7, 34, { bob: 0.04 }),
     );
     S.mover(drone, S.hover(-24, -42, 0.8, 1.2, -26, { bob: 0.05, bank: 10 }));
-    S.spot(
-      'breach',
-      -24,
-      -42,
-      0.8,
-      'The breach',
-      'Four years of this: find what is broken, and close it before the clock runs out.',
-    );
 
     // ---- Watchtowers along the wall ----
     const e0 = norm(cross(WALL, [0, 1, 0])),

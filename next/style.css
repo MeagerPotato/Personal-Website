@@ -95,13 +95,15 @@ ol {
   padding: 12px 20px;
   pointer-events: none;
 }
-/* A few steps of shade, so that the bar reads over anything. */
-#top::before {
+/* Shade over the sky, under the panels, so that the bar reads over anything. */
+body::before {
   content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -8px;
-  background: linear-gradient(#0b0d24c0 0 30%, #0b0d2490 30% 55%, #0b0d2458 55% 80%, #0b0d2428 80%);
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 110px;
+  background: linear-gradient(#0b0d24d8, #0b0d2490 45%, #0b0d2400);
+  pointer-events: none;
 }
 #top > * {
   pointer-events: auto;
@@ -252,7 +254,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
   translate: -40px -50%;
 }
 #title h1 {
-  font-size: clamp(110px, 15vw, 224px);
+  font-size: clamp(84px, min(15vw, 30vh), 224px);
   line-height: 0.74;
   margin: 0 0 0.16em -0.03em;
 }
@@ -468,6 +470,9 @@ html:not([data-view='home'], [data-view='plain']) #title {
   height: var(--line);
   background: repeating-linear-gradient(var(--gold) 0 4px, transparent 4px 8px);
 }
+#tip p {
+  text-wrap: pretty;
+}
 #tip strong {
   font: 25px/1 'Jersey Big';
   color: var(--gold);
@@ -478,7 +483,7 @@ html:not([data-view='home'], [data-view='plain']) #title {
   position: fixed;
   z-index: 1;
   top: calc(34% + var(--i) * 40px);
-  padding: 8px 20px;
+  padding: 8px 24px;
   font-size: 21px;
   line-height: 1;
   text-decoration: none;
@@ -509,9 +514,9 @@ html:not([data-view='home'], [data-view='plain']) #title {
   content: '';
   position: absolute;
   top: 50%;
-  margin-top: -8px;
-  width: 8px;
-  height: 16px;
+  margin-top: -10px;
+  width: 12px;
+  height: 20px;
   background: currentColor;
   clip-path: polygon(
     0 8px,
@@ -519,10 +524,13 @@ html:not([data-view='home'], [data-view='plain']) #title {
     4px 4px,
     8px 4px,
     8px 0,
+    12px 0,
+    12px 20px,
+    8px 20px,
     8px 16px,
-    8px 12px,
+    4px 16px,
     4px 12px,
-    4px 8px
+    0 12px
   );
 }
 .edge[data-side='left']::before {
@@ -563,10 +571,12 @@ html:not([data-view='home'], [data-view='plain']) #title {
     visibility 0s 0.3s;
 }
 #panel {
-  right: 20px;
-  top: 68px;
-  bottom: 20px;
-  width: clamp(400px, 38vw, 600px);
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: clamp(444px, 38vw, 620px); /* never less than the menu over it */
+  padding-top: 64px;
+  border-left: 4px solid var(--s2);
   translate: 60px 0;
   display: flex;
   flex-direction: column;
@@ -584,48 +594,32 @@ html:not([data-view='home'], [data-view='plain']) #title {
   min-height: 0;
   padding: 18px 34px 44px;
 }
-#text,
-#systems {
+#text {
   --fade: #0004 0 4px, #0008 4px 8px, #000c 8px 12px, #000 12px;
   mask-image: linear-gradient(var(--fade)), linear-gradient(to top, var(--fade));
   mask-composite: intersect;
+}
+#list::after {
+  content: '';
+  position: sticky;
+  bottom: -24px;
+  display: block;
+  height: 40px;
+  margin-bottom: -40px;
+  background: linear-gradient(#0000, var(--s1));
+  pointer-events: none;
 }
 #strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 12px 8px 34px;
+  padding: 12px 34px 8px;
   color: var(--s6);
 }
 #strip a {
   color: var(--s7);
   text-underline-offset: 3px;
-}
-#panel,
-#list {
-  clip-path: polygon(
-    0 8px,
-    4px 8px,
-    4px 4px,
-    8px 4px,
-    8px 0,
-    calc(100% - 8px) 0,
-    calc(100% - 8px) 4px,
-    calc(100% - 4px) 4px,
-    calc(100% - 4px) 8px,
-    100% 8px,
-    100% calc(100% - 8px),
-    calc(100% - 4px) calc(100% - 8px),
-    calc(100% - 4px) calc(100% - 4px),
-    calc(100% - 8px) calc(100% - 4px),
-    calc(100% - 8px) 100%,
-    8px 100%,
-    8px calc(100% - 4px),
-    4px calc(100% - 4px),
-    4px calc(100% - 8px),
-    0 calc(100% - 8px)
-  );
 }
 [data-view='at']:not([data-far]) #panel,
 [data-view='map'] #list {
@@ -727,9 +721,14 @@ html:not([data-view='home'], [data-view='plain']) #title {
 #page .facts {
   gap: 6px;
 }
+#page [data-part] .facts {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
 .facts div {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 84px 1fr;
   gap: 12px;
 }
 #page :is(header, .keys) + section {
@@ -758,11 +757,52 @@ html:not([data-view='home'], [data-view='plain']) #title {
   padding-left: 0;
   margin-top: 14px;
 }
-#page .kids li::before,
-#page .spots li::before {
+#page .kids li::before {
   display: none;
 }
+.kids ul ul {
+  padding-left: 20px;
+}
+.kids ul ul > li {
+  margin-top: 10px;
+}
+#page .kids ul ul a {
+  font-size: 22px;
+}
+/* The same diamond as on the globe. */
+#page .spots > ul > li {
+  padding-left: 26px;
+}
+#page .spots > ul > li::before {
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  background: var(--gold);
+  clip-path: polygon(
+    33.3% 0,
+    66.6% 0,
+    66.6% 16.6%,
+    83.3% 16.6%,
+    83.3% 33.3%,
+    100% 33.3%,
+    100% 66.6%,
+    83.3% 66.6%,
+    83.3% 83.3%,
+    66.6% 83.3%,
+    66.6% 100%,
+    33.3% 100%,
+    33.3% 83.3%,
+    16.6% 83.3%,
+    16.6% 66.6%,
+    0 66.6%,
+    0 33.3%,
+    16.6% 33.3%,
+    16.6% 16.6%,
+    33.3% 16.6%
+  );
+}
 #page .kids a,
+#page .spots a,
 .spots button {
   font-size: 25px;
   line-height: 1.1;
@@ -770,11 +810,17 @@ html:not([data-view='home'], [data-view='plain']) #title {
   text-decoration: none;
   text-align: left;
 }
+#page .spots a,
 .spots button {
-  color: var(--ink);
+  color: #fff;
 }
 .spots button[data-on] {
   color: var(--gold);
+}
+.kids p,
+.spots p,
+.facts dd {
+  text-wrap: pretty;
 }
 .kids p,
 .spots p {
@@ -789,12 +835,13 @@ html:not([data-view='home'], [data-view='plain']) #title {
 
 /* ---- the list beside the map ---- */
 #list {
-  left: 20px;
-  top: 68px;
-  bottom: 20px;
-  width: clamp(300px, 25vw, 370px);
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: clamp(344px, 25vw, 380px);
   translate: -60px 0;
-  padding: 20px 26px 24px;
+  padding: 76px 26px 24px;
+  border-right: 4px solid var(--s2);
 }
 #list h1 {
   font-size: 46px;
@@ -986,6 +1033,8 @@ kbd {
     bottom: 0;
     width: auto;
     height: 54%;
+    padding-top: 0;
+    border: 0;
     translate: 0 60px;
     clip-path: polygon(
       0 8px,
@@ -1003,7 +1052,7 @@ kbd {
     );
   }
   #strip {
-    padding: 10px 10px 6px 20px;
+    padding: 10px 20px 6px;
   }
   #text {
     padding: 10px 20px calc(30px + env(safe-area-inset-bottom));
@@ -1064,7 +1113,19 @@ kbd {
   height: auto;
 }
 [data-view='plain']
-  :is(#sky, #names, #pins, #edges, #sound, #close, #prompt, #hint, #tomap, #list > h1) {
+  :is(
+    #sky,
+    #names,
+    #pins,
+    #edges,
+    #sound,
+    #close,
+    #prompt,
+    #hint,
+    #tomap,
+    #list > h1,
+    [href='#fly']
+  ) {
   display: none;
 }
 [data-view='plain'] main {
@@ -1087,6 +1148,10 @@ kbd {
 }
 [data-view='plain'] #panel {
   display: block;
+  border: 0;
+}
+[data-view='plain'] #list::after {
+  display: none;
 }
 [data-view='plain'] #list {
   margin-top: 50px;

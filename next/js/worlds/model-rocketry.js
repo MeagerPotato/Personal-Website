@@ -460,14 +460,7 @@ export default {
       ),
       { twoSided: true },
     );
-    S.spot(
-      'launch-range',
-      15,
-      4,
-      2,
-      'The dry lake',
-      'Eleven designs in, my staged-recovery rocket reached 3,200 feet and came back under its parachute.',
-    );
+    S.spot('launch-range', 15, 4, 2);
 
     // ---- The shed, with every version stood outside it ----
     S.put(39, -38, 0, 1.15, (m) => {
@@ -489,14 +482,7 @@ export default {
       );
     }
     crowd([[33.5, -36, 30]]);
-    S.spot(
-      'eleven-iterations',
-      34,
-      -38,
-      1.6,
-      'The shed',
-      'Eleven design iterations, stood in a row from the first to the last.',
-    );
+    S.spot('eleven-iterations', 34, -38, 1.6);
 
     // ---- Albuquerque: the workshop and the museum ----
     S.put(9, 74, 10, 1.1, (m) => {
@@ -522,14 +508,7 @@ export default {
       [4, 72, 10],
       [3.4, 75, 340],
     ]);
-    S.spot(
-      'summer-2024',
-      7,
-      74,
-      1.5,
-      'Albuquerque, summer 2024',
-      'An engineer internship: a machining workshop and museum design. The rocket was my own project alongside it.',
-    );
+    S.spot('summer-2024', 7, 74, 1.5);
     [
       [4, 104, 1.5, 0.9, 'red', 'gold', 1.4, 3],
       [22, 92, 2, 1.3, 'cyan', 'white', 1.2, -2.4],
@@ -580,14 +559,7 @@ export default {
       ],
       ['red', 'red', 'white'],
     );
-    S.spot(
-      'american-rocketry-challenge',
-      -25,
-      40,
-      1.8,
-      'The team field',
-      'I founded and captained our American Rocketry Challenge team, and raised $2,000 from sponsors to fund it.',
-    );
+    S.spot('american-rocketry-challenge', -25, 40, 1.8);
 
     // ---- One that came back ----
     S.put(-8, -92, 30, 1.2, (m) => {
@@ -599,7 +571,6 @@ export default {
     });
     crowd([[-14.5, -88, 160]]);
     S.put(-14, -98, 70, 1, pickup);
-    S.spot('recovery', -8, -92, 1.6, 'The landing', 'I like rockets that come back.');
 
     // ---- The tracking station, up on its mesa ----
     S.put(41, 144, 0, 1.1, (m) => {
@@ -649,14 +620,6 @@ export default {
           .mat('red', 0.5, 0.95)
           .ball(0.09, 5),
       S.stand(38, 154, 0, (t) => ({ turn: Math.sin(t * 0.21) * 120 }), 1.1),
-    );
-    S.spot(
-      'altimeter',
-      40,
-      149,
-      1.8,
-      'The tracking station',
-      '3,200 feet, by the rocket’s own barometric altimeter.',
     );
 
     // ---- A stone arch, plants, stones, dust, a truck on its way ----

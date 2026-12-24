@@ -278,14 +278,7 @@ export default {
               .sway(0),
         );
     }
-    S.spot(
-      'literature',
-      13,
-      5,
-      1.2,
-      'The ace of hearts',
-      'Canadian Fish is Literature, a card game for six. I built the place to play it in the browser.',
-    );
+    S.spot('literature', 13, 5, 1.2);
 
     // ---- The lighthouse, with a lamp for each letter of a room code ----
     S.put(-3, -58, 200, 1.1, (m) => {
@@ -316,14 +309,7 @@ export default {
           .box(0.14, 0.2, 0.14)
           .pop();
       });
-    S.spot(
-      'room-code',
-      -3,
-      -58,
-      1.8,
-      'The code light',
-      'Open a table and you get a six-letter room code. No accounts, and nothing persists past the room.',
-    );
+    S.spot('room-code', -3, -58, 1.8);
 
     // ---- A round table at sea, with a boat at each of its six seats ----
     S.mover(
@@ -353,14 +339,6 @@ export default {
         0.9,
       ),
     );
-    S.spot(
-      'six-seats',
-      -17,
-      73,
-      1,
-      'Six seats',
-      'Six people around one table, each on their own phone. It is built phone first, because that is who plays.',
-    );
 
     // ---- The referee's tower ----
     S.put(-28, 128, 20, 1, (m) => {
@@ -376,14 +354,7 @@ export default {
         .mat('red')
         .cone(0.46, 0.3, 4);
     });
-    S.spot(
-      'referee',
-      -28,
-      128,
-      1.7,
-      'The referee',
-      'The server is the referee: the game logic that counts runs there, and reaches all six seats live.',
-    );
+    S.spot('referee', -28, 128, 1.7);
 
     // ---- Bots in the empty seats: buoys that watch and work things out ----
     for (const [i, [la, lo]] of [
@@ -416,14 +387,7 @@ export default {
           1,
         ),
       );
-    S.spot(
-      'bots-that-deduce',
-      14,
-      -32,
-      1,
-      'Bots that deduce',
-      'Empty seats go to bots that work out what every ask and answer proves, rather than guessing.',
-    );
+    S.spot('bots-that-deduce', 14, -32, 1);
 
     // ---- Practice drills: a slalom, and the fish that are good at it ----
     for (let i = 0; i < 4; i++)
@@ -451,23 +415,7 @@ export default {
         };
       }),
     );
-    S.spot(
-      'practice-drills',
-      -40,
-      57.5,
-      0.7,
-      'Practice drills',
-      'A drill suite for the skills the game rewards, for when five friends are not available.',
-    );
-
-    S.spot(
-      'no-eights',
-      -51,
-      211,
-      0.2,
-      'The sunken eights',
-      'This is the 48-card game: the four 8s are taken out, which leaves eight half-suits of six.',
-    );
+    S.spot('practice-drills', -40, 57.5, 0.7);
 
     // ---- Life at sea ----
     for (const [la, lo, r, v, c] of [

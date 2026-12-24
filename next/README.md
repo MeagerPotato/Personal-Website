@@ -29,8 +29,8 @@ export default {
 
 `S.put(lat, lon, heading, scale, fn)` draws `fn(mesh)` standing there; `S.scatter({...}, fn)` strews many;
 `S.mover(fn, pose)` draws something that moves, `pose` from `S.circle`, `S.hover`, `S.stand`, and
-`S.part(pose, f)` for a part turning on something that moves; `S.spot(id, lat, lon, height, title, text)`
-names a landmark. In a mesh: `mat(name, tone, glow)` then `box lathe cyl cone ball dome roof slab ring beam
+`S.part(pose, f)` for a part turning on something that moves; `S.spot(id, lat, lon, height)` marks a
+landmark; its words are in `js/content.js`, like every other word on the site. In a mesh: `mat(name, tone, glow)` then `box lathe cyl cone ball dome roof slab ring beam
 face`, with `push at turn scale pop` round them. Faces are one-sided and counterclockwise from outside.
 `models.js` has trees, houses, towers, rockets, dishes.
 

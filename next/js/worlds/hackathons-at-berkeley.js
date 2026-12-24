@@ -185,14 +185,7 @@ export default {
         m.push().at(x, 0.08, -0.16).mat('steel').box(0.12, 0.6, 0.12).pop();
       m.push().at(0, 0.68, 0).mat('violet', 0.4).box(1.4, 0.14, 0.72).pop();
     });
-    S.spot(
-      'hacker-buses',
-      Math.asin(stop[1]) / RAD,
-      Math.atan2(stop[0], stop[2]) / RAD,
-      1.3,
-      'Hacker buses',
-      'I plan the buses that bring everyone in. This one never stops.',
-    );
+    S.spot('hacker-buses', Math.asin(stop[1]) / RAD, Math.atan2(stop[0], stop[2]) / RAD, 1.3);
 
     // ---- The stage, and the camp in front of it ----
     S.put(-4, 1, 184, 1, (m) => {
@@ -224,14 +217,6 @@ export default {
       [-10, 14, 'cyan'],
       [-1, -11.5, 'violet'],
     ].forEach(([la, lo, c], i) => S.put(la, lo, 150 + i * 25, 1.15, (m) => tent(m, c)));
-    S.spot(
-      'hackathons-at-berkeley',
-      -4,
-      1,
-      1.9,
-      'Hackathons @ Berkeley',
-      'The student team that runs Cal Hacks. I am its logistics director for 2026, and its logistics lead for 2027.',
-    );
 
     // ---- Catering: two ovens, long tables, and somebody always queueing ----
     for (const [i, lo] of [
@@ -302,14 +287,7 @@ export default {
     }
     S.put(18, 129, 20, 1.1, (m) => canopy(m, 'violet'));
     S.put(10, 141, 0, 1.1, (m) => canopy(m, 'cyan'));
-    S.spot(
-      'catering',
-      17,
-      141,
-      1.5,
-      'Catering',
-      'Three days of food for more than 3,000 people, planned by me.',
-    );
+    S.spot('catering', 17, 141, 1.5);
 
     // ---- Merchandise: the warehouse, its van, and what it holds ----
     S.put(-15, -141, 180, 1, (m) => {
@@ -347,14 +325,7 @@ export default {
           .pop(),
       );
     });
-    S.spot(
-      'merchandise',
-      -16,
-      -141,
-      1.6,
-      'Merchandise',
-      'Sourced end to end, from vendor quotes to delivery.',
-    );
+    S.spot('merchandise', -16, -141, 1.6);
 
     // ---- What nobody notices: water, power, a place to sleep ----
     S.put(-59, -166, 180, 1, (m) => {
@@ -384,14 +355,6 @@ export default {
       [-66, -148, 'violet'],
     ])
       S.put(la, lo, 170, 1.15, (m) => tent(m, c));
-    S.spot(
-      'behind-the-scenes',
-      -59,
-      -166,
-      1.7,
-      'Behind the scenes',
-      'I handle the parts nobody notices until they go wrong.',
-    );
 
     // ---- The mesa with a view ----
     S.put(26, 4, 0, 1.7, (m) => {
@@ -402,14 +365,6 @@ export default {
       S.put(25 + (i % 2) * 2.4, -0.5 + i * 3.4, 0, 1.9, (m) =>
         person(m, ['white', 'cyan', 'orange'][i], i / 3),
       );
-    S.spot(
-      'pizza',
-      26,
-      4,
-      1.7,
-      'Look again',
-      'Crust mountains, sauce lakes, basil woods. Hackathons run on pizza.',
-    );
 
     // ---- Basil woods, boats, a courier in the air ----
     for (const [c, , r] of woods) {

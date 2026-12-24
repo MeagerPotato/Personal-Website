@@ -240,22 +240,7 @@ export default {
       S.put(5 + hash(i, 1) * 0.8, i * 3.6 - 14.4 + hash(i, 2), 0, 1.7, (g) =>
         person(g, ['gold', 'cyan', 'white', 'pink'][i % 4], hash(i, 5)),
       );
-    S.spot(
-      'cal-hacks-13',
-      0,
-      0,
-      1.4,
-      'Cal Hacks 13.0',
-      'Berkeley’s hackathon: October 23 to 25, 2026, for more than 3,000 people.',
-    );
-    S.spot(
-      'keys',
-      21,
-      -30,
-      1.3,
-      'A city that types',
-      'Look at the roofs. It is one big keyboard, and the hall is the space bar.',
-    );
+    S.spot('cal-hacks-13', 0, 0, 1.4);
 
     // ---- The bridge over the bay, and the buses that use it ----
     const lon0 = 90,
@@ -284,14 +269,7 @@ export default {
         if ((lon - lon0) % 6 === 3 && lon !== 99 && lon !== 117)
           m.mat('white', -0.8).beam(deck(lon, z, 0), deck(lon, z, cable(lon)), 0.06);
       }
-    S.spot(
-      'hacker-buses',
-      road,
-      108,
-      1.8,
-      'Hacker buses',
-      'I planned the buses that brought people in.',
-    );
+    S.spot('hacker-buses', road, 108, 1.8);
 
     // ---- Where the food is ----
     S.put(food.lat, food.lon + 5.5, 180, 1, (g) => {
@@ -330,14 +308,7 @@ export default {
         g.pop();
       }
     });
-    S.spot(
-      'catering',
-      food.lat,
-      food.lon + 5,
-      1.3,
-      'Food, all weekend',
-      'I planned the catering, for everybody, until it was over.',
-    );
+    S.spot('catering', food.lat, food.lon + 5, 1.3);
 
     // ---- The people who run it: the one tower with its lights on all the way up ----
     S.put(head.lat, head.lon, 180, 1, (g) => {
@@ -358,14 +329,7 @@ export default {
       g.at(0, 1.8, 0).scale(1.5, 1, 1.5);
       flag(g, 0.6, 'gold');
     });
-    S.spot(
-      'hackathons-at-berkeley',
-      head.lat,
-      head.lon,
-      2.4,
-      'Hackathons @ Berkeley',
-      'The student team that runs it. I am its logistics director for 2026, and its logistics lead for 2027.',
-    );
+    S.spot('hackathons-at-berkeley', head.lat, head.lon, 2.4);
 
     // ---- The docks ----
     S.put(dock.lat, dock.lon + 5, 180, 1, (g) => {
@@ -391,14 +355,6 @@ export default {
         .box(0.14, 0.14, 0.14)
         .pop();
     });
-    S.spot(
-      'my-part',
-      dock.lat,
-      dock.lon + 5,
-      1.6,
-      'My part',
-      'If the food arrived and the buses showed up, my part went well.',
-    );
 
     // ---- What is awake: traffic, buses, a ship over the roofs, sails ----
     const round = (speed) => (t) => {

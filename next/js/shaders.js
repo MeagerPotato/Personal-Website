@@ -284,7 +284,7 @@ export const SPACE_FS = `
 in vec2 v; out vec4 o;
 uniform vec2 uRes; uniform vec3 uEye, uRight, uUp, uFwd; uniform vec2 uTan; uniform float uTime, uDeep;
 uniform vec3 uWell[5]; // where each system stirs the disc: x, z, reach
-uniform float uPull[5]; uniform vec2 uHaze;
+uniform float uPull[5], uOwn[5]; uniform vec2 uHaze;
 uniform sampler2D uWake; uniform vec4 uWakeBox;
 uniform int uRow0;
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -311,11 +311,10 @@ void main(){
   float t = down > 0.004 ? (uEye.y + uDeep) / down : 1e5;
   vec2 g = uEye.xz + rd.xz * min(t, 9000.0);
   // Who owns this stretch of space?
-  float w[5]; float best = 0.0, second = 0.0; int bi = 0, si = 0;
+  float w[5]; int bi = 0, si = 0;
   for (int i = 0; i < 5; i++) {
     float d = length(g - uWell[i].xy) / uWell[i].z;
-    w[i] = i == 0 ? 0.32 + exp(-d*d) : 1.25 * exp(-d*d);
-    if (w[i] > best) { second = best; si = bi; best = w[i]; bi = i; } else if (w[i] > second) { second = w[i]; si = i; }
+    w[i] = i == 0 ? 0.32 + uOwn[0] * exp(-d*d) : 1.25 * uOwn[i] * exp(-d*d);
   }
   float band = exp(-abs(rd.y) * 7.0);
   float sky = 0.55 + 2.1 * band * (0.55 + 0.45 * sin(atan(rd.x, rd.z) * 3.0 + 1.0));
@@ -336,14 +335,18 @@ void main(){
     tone = 1.55 + h * 0.95 + (lit - 0.66) * 1.5 + lift * 1.7;
     haze = smoothstep(uHaze.x, uHaze.y, t);
     tone = mix(tone, sky, haze);
-    // Two systems' colours meet like two paints: the fold decides how far each one reaches.
-    int a = min(bi, si), b = max(bi, si);
-    bi = a; si = b;
-    mine = (w[b] - w[a]) / best + h * 0.5 * (1.0 - haze);
+    // Their colours meet like wet paints: the fold decides how far each one reaches, and the two
+    // that reach furthest here share the pixel.
+    float best = -1.0, next = -1.0;
+    for (int i = 0; i < 5; i++) {
+      float s = w[i] * (1.0 + 0.45 * sin(h * 2.2 + float(i) * 2.4) * (1.0 - haze));
+      if (s > best) { next = best; si = bi; best = s; bi = i; } else if (s > next) { next = s; si = i; }
+    }
+    mine = (next - best) / best;
   } else tone = sky;
   float soft = fwidth(tone);
   vec3 c = ink(uRow0 + bi, tone, soft);
-  float k = clamp(mine / max(fwidth(mine), 1e-4) + 0.5, 0.0, 1.0);
+  float k = clamp(mine / max(fwidth(mine), 1e-4) * 0.5 + 0.5, 0.0, 0.5);
   if (k > 0.0) c = mix(c, ink(uRow0 + si, tone, soft), k);
   o = vec4(c, 0.0);
 }`;

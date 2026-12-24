@@ -16,7 +16,7 @@ export class Scene {
     this.k = world.surface ? (world.size ?? world.R * 0.062) * BIG : world.size;
     this.mesh = new Mesh();
     this.movers = [];
-    this.spots = []; // named landmarks: { id, title, text, lat, lon, up, h }
+    this.spots = []; // named landmarks: { id, lat, lon, up, h }; their words are in content.js
     this.todo = []; // the drawing itself waits, so that it can be done a little at a time
     this.fronts = []; // where things stand and which way they face
   }
@@ -82,7 +82,7 @@ export class Scene {
    * A landmark people can point at. `face`: the heading it is looked at from; without one, the front
    * of whatever stands there.
    */
-  spot(id, lat, lon, h, title, text, face) {
+  spot(id, lat, lon, h, face) {
     const up = latLon(lat, lon);
     if (face === undefined) {
       const [d, a] = this.fronts.reduce(
@@ -91,7 +91,7 @@ export class Scene {
       );
       face = d > 0.99 ? a : 0;
     }
-    this.spots.push({ id, lat, lon, up, h: h * this.k, title, text, face });
+    this.spots.push({ id, lat, lon, up, h: h * this.k, face });
     return this;
   }
   /** Something that moves: draw it round its own origin, `pose(t)` gives a matrix on the ball. */

@@ -277,35 +277,10 @@ export default {
         .cone(0.34, 0.32, 4)
         .pop();
     });
-    const say = (k, id, h, title, text) => S.spot(id, ...latOf(k.n), h, title, text);
-    say(
-      one,
-      'first-step',
-      1.2,
-      'The first step',
-      'Most people get here by scanning a code at the table. Eight steps, 448 words, about four minutes.',
-    );
-    say(
-      three,
-      'first-checkpoint',
-      1.8,
-      'First checkpoint',
-      'Here the guide stops talking: you have to make the move yourself.',
-    );
-    say(
-      six,
-      'second-checkpoint',
-      1.8,
-      'Second checkpoint',
-      'The deal is written by hand, so that both checkpoints can be worked out and never have to be guessed.',
-    );
-    say(
-      eight,
-      'cheat-sheet',
-      2.4,
-      'The last island',
-      'Everything else a table asks about is on a cheat sheet you can print.',
-    );
+    const say = (k, id, h) => S.spot(id, ...latOf(k.n), h);
+    say(one, 'first-step', 1.2);
+    say(three, 'first-checkpoint', 1.8);
+    say(eight, 'cheat-sheet', 2.4);
 
     // ---- A mill: the same engine turns every step ----
     S.put(46, 118, -40, 1.4, (m) => {
@@ -339,14 +314,7 @@ export default {
       S.stand(46, 118, -40, () => ({}), 1.4),
       { rotor: [1.02, 26] },
     );
-    S.spot(
-      'nothing-is-hand-waved',
-      46,
-      118,
-      1.9,
-      'The mill',
-      'Nothing is hand-waved: every step replays a real game action through the same pure rules engine.',
-    );
+    S.spot('nothing-is-hand-waved', 46, 118, 1.9);
 
     // ---- Six rafts: the two teams differ in shape, not in colour ----
     for (let i = 0; i < 6; i++) {
@@ -378,14 +346,7 @@ export default {
         ),
       );
     }
-    S.spot(
-      'colour-never-carries-meaning-alone',
-      -46,
-      84,
-      0.5,
-      'Round rafts, square rafts',
-      'Colour never carries meaning alone: a team is a corner shape, a suit is a glyph, and it all survives greyscale.',
-    );
+    S.spot('colour-never-carries-meaning-alone', -46, 84, 0.5);
 
     // ---- One small parcel ----
     S.mover(
@@ -411,14 +372,7 @@ export default {
         1.25,
       ),
     );
-    S.spot(
-      'small-parcel',
-      -42,
-      -58,
-      0.8,
-      'One small parcel',
-      'The whole guide is 82 KB gzipped. No accounts, no backend, and no network requests once it has loaded.',
-    );
+    S.spot('small-parcel', -42, -58, 0.8);
 
     // ---- One bigger fish, and everyone who is learning from it ----
     S.mover((m) => fish(m, 'orange', 0.4, 1.5), swim(S, 40, 3, 0.03));

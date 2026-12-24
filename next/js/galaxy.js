@@ -272,7 +272,7 @@ BODIES.forEach((b, i) => {
 });
 
 /** How much larger things are drawn on the star map, so that a planet is still a planet from there. */
-const BIG = { planet: 3.1, moon: 2.6, sun: 1.6 };
+const BIG = { planet: 3.1, moon: 2.1, sun: 1.6 };
 /** And how much larger from afar: a painter's perspective, true again by the time one gets there. */
 const AFAR = { planet: 0.55, moon: 0.2, station: 0.2, sun: 0.35 };
 export const sizeOf = (b, map, far = 0) =>
@@ -287,8 +287,22 @@ export function placeOf(b, t, map = 0) {
   const p = BODY[b.around],
     c = placeOf(p, t, map),
     a = ((b.phase || 0) * Math.PI) / 180 + (t / b.period) * 2 * Math.PI;
-  const r = b.orbit * (b.kind === 'planet' ? 1 : 1 + 0.7 * map);
+  const r = b.orbit * (b.kind === 'planet' ? 1 : 1 + 0.85 * map);
   return [c[0] + Math.sin(a) * r, (b.y || 0) + c[1], c[2] + Math.cos(a) * r];
+}
+/** What a sun's page shows: the middle of its system and how far it reaches from there. */
+export function extent(sun, t) {
+  let [x0, x1, z0, z1] = [1e9, -1e9, 1e9, -1e9];
+  for (const b of BODIES)
+    if (b.space === sun.space) {
+      const p = placeOf(b, t, 1),
+        r = b.R * sizeOf(b, 1);
+      x0 = Math.min(x0, p[0] - r);
+      x1 = Math.max(x1, p[0] + r);
+      z0 = Math.min(z0, p[2] - r);
+      z1 = Math.max(z1, p[2] + r);
+    }
+  return { mid: [(x0 + x1) / 2, 0, (z0 + z1) / 2], reach: Math.max(x1 - x0, z1 - z0, 190) / 2 };
 }
 /** Where a body's light comes from: its system's sun; for home, a far one over the galaxy's edge. */
 export function sunOf(b) {
@@ -308,7 +322,7 @@ export function spaceAt(x, z) {
 export function ringOf(b) {
   let x = [1, 0, 0],
     z = [0, Math.sin(14 * RAD), Math.cos(14 * RAD)],
-    k = b.kind === 'station' ? 2.3 : 1.42;
+    k = b.kind === 'station' ? 2.3 : b.kind === 'sun' ? 2.1 : 1.42;
   if (b.id === 'about') {
     // Home fills the first screen: there the ring stands up, across its face and back behind it,
     // so that the ship never flies through the words beside it.
