@@ -19,7 +19,18 @@
         <a href="#projects">Projects</a><a href="#about">About</a><a href="#resume">Resume</a
         ><a href="#contact">Contact</a>
       </nav>
-      <button type="button" id="sound" aria-pressed="false" aria-label="Sound"><i></i></button>
+      <button type="button" id="sound" data-level="0" aria-label="Sound: Muted">
+        <svg viewBox="0 0 13 9" width="26" height="18" aria-hidden="true">
+          <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z" />
+          <path
+            class="off"
+            d="M7 2h1v1H7zM11 2h1v1h-1zM8 3h1v1H8zM10 3h1v1h-1zM9 4h1v1H9zM8 5h1v1H8zM10 5h1v1h-1zM7 6h1v1H7zM11 6h1v1h-1z"
+          />
+          <path class="fx" d="M7 3h1v3H7z" />
+          <path class="music" d="M9 0h4v2h-3v5H9zM12 2h1v4h-1zM8 6h2v2H8zM11 5h2v2h-2z" />
+        </svg>
+        <span aria-hidden="true"></span>
+      </button>
     </header>
     <main>
       <section id="title">

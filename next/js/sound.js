@@ -1,5 +1,7 @@
-// Sound, made on the spot: a slow chord under everything, the engine, and small keys. Off until
-// someone asks for it, and nothing is downloaded or even set up before that.
+// Sound, made on the spot: the music is a slow chord under everything, the effects are the engine and
+// small keys. Off until someone asks for it, and nothing is downloaded or even set up before that.
+/** The three steps of the sound button, by `Sound.level`. */
+export const LEVELS = ['Muted', 'Effects', 'Effects and music'];
 const CHORDS = {
   home: [110, 164.8, 246.9, 277.2],
   software: [98, 146.8, 220, 329.6],
@@ -9,17 +11,20 @@ const CHORDS = {
 };
 
 export class Sound {
-  toggle() {
+  level = 0;
+  /** One step on: muted, effects, effects and music, muted. */
+  next() {
     if (!this.ctx) this.make();
-    this.on = !this.on;
+    this.level = (this.level + 1) % LEVELS.length;
     this.ctx.resume();
-    this.out.gain.setTargetAtTime(this.on ? 0.5 : 0, this.ctx.currentTime, 0.25);
-    if (this.on) this.tick();
-    return this.on;
+    const t = this.ctx.currentTime;
+    this.out.gain.setTargetAtTime(this.level ? 0.5 : 0, t, 0.08);
+    this.music.gain.setTargetAtTime(this.level === 2 ? 0.1 : 0, t, 0.4);
+    this.tick();
   }
   /** Nobody is looking: silence, until they are back. */
   sleep(hidden) {
-    if (!this.on) return;
+    if (!this.level) return;
     if (hidden) this.ctx.suspend();
     else this.ctx.resume();
   }
@@ -31,13 +36,13 @@ export class Sound {
     out.connect(soft).connect(c.destination);
     // The chord: four voices, each two waves a hair apart, behind a filter that breathes.
     const f = (this.filter = c.createBiquadFilter()),
-      pad = c.createGain(),
+      pad = (this.music = c.createGain()),
       lfo = c.createOscillator(),
       depth = c.createGain();
     f.type = 'lowpass';
     f.frequency.value = 520;
     f.Q.value = 0.6;
-    pad.gain.value = 0.1;
+    pad.gain.value = 0;
     lfo.frequency.value = 0.05;
     depth.gain.value = 210;
     lfo.connect(depth).connect(f.frequency);
@@ -74,7 +79,7 @@ export class Sound {
     s.start();
   }
   note(hz, at = 0, long = 0.12, loud = 0.08, type = 'square') {
-    if (!this.on) return;
+    if (!this.level) return;
     const c = this.ctx,
       t = c.currentTime + at,
       o = c.createOscillator(),
@@ -97,7 +102,7 @@ export class Sound {
   }
   /** Setting off: a low swell as long as the trip. */
   go(long) {
-    if (!this.on) return;
+    if (!this.level) return;
     const c = this.ctx,
       t = c.currentTime,
       s = c.createBufferSource(),
@@ -123,9 +128,9 @@ export class Sound {
   }
   /** Every frame. */
   set(thrust, fast, space) {
-    if (!this.on) return;
+    if (!this.level) return;
     const t = this.ctx.currentTime;
-    this.engine.gain.setTargetAtTime(0.05 + thrust * 0.16, t, 0.1);
+    this.engine.gain.setTargetAtTime(thrust * 0.2, t, 0.1);
     this.throat.frequency.setTargetAtTime(150 + thrust * 260 + fast * 500, t, 0.12);
     if (space === this.space) return;
     this.space = space;

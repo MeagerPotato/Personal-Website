@@ -188,20 +188,64 @@ void main(){
   o = vec4(0.0, 0.0, 0.0, uAir * f * f * (0.05 + 0.95 * d));
 }`;
 
-// ---- a sun: boiling, brightest in the middle ----
+// ---- a sun: boiling, brightest in the middle, and each (uKind) in its own way ----
 export const SUN_FS = `
 in vec3 vN; in vec3 vW; out vec4 o;
-uniform vec3 uEye; uniform mat4 uM; uniform float uTime; uniform int uRow, uCore;
+uniform vec3 uEye; uniform mat4 uM; uniform float uTime; uniform int uRow, uCore, uKind;
 float fold(vec3 p){
   float a = 0.0, k = 1.0;
   for (int i = 0; i < 5; i++) { p += 0.75 * sin(p.yzx * 1.7 + uTime * (0.10 + 0.05 * float(i)) + float(i) * 1.3); a += k * sin(p.x + p.y * 0.7 + p.z * 0.4); k *= 0.72; p *= 1.32; }
   return a * 0.42;
 }
+/** Where n is on a cube round the ball, in squares of 1/N: which square, and where in it. */
+vec3 square(vec3 n, float N, out vec2 q){
+  vec3 a = abs(n), f = a.x > a.y && a.x > a.z ? vec3(n.yz / a.x, sign(n.x)) : a.y > a.z ? vec3(n.zx / a.y, 2.0 * sign(n.y)) : vec3(n.xy / a.z, 3.0 * sign(n.z));
+  vec2 g = atan(f.xy) * 1.27324 * N;
+  q = fract(g) - 0.5;
+  vec2 c = tan((floor(g) + 0.5) / N * 0.785398);
+  float s = sign(f.z);
+  return normalize(abs(f.z) < 1.5 ? vec3(s, c) : abs(f.z) < 2.5 ? vec3(c.y, s, c.x) : vec3(c, s));
+}
 void main(){
   vec3 n = normalize(vN), up = normalize(mat3(uM) * n), V = normalize(uEye - vW);
-  // Slow continents of plasma, small grains on them, and darker towards the edge: a ball of fire.
-  float c = clamp(dot(up, V), 0.0, 1.0), f = fold(n * 2.4), g = fold(n * 7.0 + 5.0);
-  float k = sqrt(c) * 2.75 + f * 0.8 + g * 0.66 * c;
+  float c = clamp(dot(up, V), 0.0, 1.0), k = sqrt(c) * 2.75, line = 0.0, dark = 0.0;
+  if (uKind == 0) {
+    // Software: plasma in blocks, with paths between them that signals run along.
+    vec2 q; vec3 m = square(n, 8.0, q);
+    float e = max(abs(q.x), abs(q.y));
+    k = sqrt(clamp(dot(normalize(mat3(uM) * m), V), 0.0, 1.0)) * 2.5 + fold(m * 2.4) * 1.3;
+    float h = fract(sin(dot(floor(m * 40.0), vec3(12.99, 78.23, 37.72))) * 43758.5);
+    h = fract(h + uTime * 0.03);
+    if (e > 0.45) k -= 0.5;
+    else if (h > 0.86 && e < 0.24) line = 1.0;
+    else if (h < 0.1) dark = step(e, 0.32);
+  } else if (uKind == 1) {
+    // Hardware: a crust of plates, and molten metal in the cracks.
+    float f = fold(n * 3.4), g = fold(n * 2.3 + 9.0), w = min(abs(f), abs(g) * 1.2);
+    k = sqrt(c) * 0.9 + 0.25 + fold(n * 6.0 + 5.0) * 0.55;
+    if (w < 0.05) line = 1.0;
+    else if (w < 0.13) k = 2.8;
+    else if (w < 0.2) k = max(k, 1.9);
+  } else if (uKind == 2) {
+    // Hackathons: bands that slide past each other, and rings spreading from where something went off.
+    float s = n.y * 5.0 + 1.1 * fold(n * 1.6), a = 0.9 * sin(n.y * 4.0) + uTime * 0.02;
+    vec3 m = vec3(n.x * cos(a) - n.z * sin(a), n.y, n.x * sin(a) + n.z * cos(a));
+    k += 0.75 * sin(s * 1.9) + fold(m * vec3(3.0, 8.0, 3.0)) * 0.6;
+    for (int i = 0; i < 4; i++) {
+      float j = float(i), t = uTime * 0.09 + j * 0.25, b = floor(t) * 2.4 + j * 1.9, y = sin(b * 1.7) * 0.6;
+      float d = acos(clamp(dot(n, vec3(cos(b) * sqrt(1.0 - y * y), y, sin(b) * sqrt(1.0 - y * y))), -1.0, 1.0)), r = fract(t);
+      if (abs(d - r * 0.75) < 0.035 * (1.0 - r)) line = 1.0;
+      else if (d < r * 0.75) k += 0.5 * (1.0 - r);
+    }
+  } else {
+    // Research: a field drawn as a map, line by line, round two dark poles.
+    float f = fold(n * 1.7), g = f * 2.2 + n.y * 2.0, w = abs(fract(g) - 0.5);
+    k += (floor(g) - 0.5) * 0.42 + 0.2;
+    if (w > 0.44) line = 1.0;
+    dark = step(1.9, abs(n.y) * 2.2 + f * 0.25);
+  }
+  if (line > 0.0) { o = pack(uCore, 5.0 + 2.0 * smoothstep(0.1, 0.5, c), 0.55, 0.0); return; }
+  if (dark > 0.0) k = min(k, 0.9 + c * 0.6);
   if (k < 1.0) o = pack(uRow, 3.0, 0.4, 0.0);
   else if (k < 1.75) o = pack(uRow, 5.0, 0.45, 0.0);
   else if (k < 2.4) o = pack(uRow, 6.0, 0.5, 0.0);

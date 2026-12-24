@@ -24,6 +24,7 @@ import { relay } from './models.js';
 import { Camera, follow } from './camera.js';
 import { UI, plain } from './ui.js';
 import { Sound } from './sound.js';
+import { Sun } from './suns.js';
 import {
   RAD,
   clamp,
@@ -120,6 +121,9 @@ class App {
       };
     this.hull = make(hull);
     this.flame = make(flame);
+    this.suns = Object.fromEntries(
+      BODIES.filter((b) => b.kind === 'sun').map((b) => [b.id, new Sun(r, b)]),
+    );
     this.relay = make(relay); // any station, from far away
     this.orbits = r.dots(2600, 'DYNAMIC_DRAW');
     this.trail = r.dots(120, 'DYNAMIC_DRAW');
@@ -768,16 +772,7 @@ class App {
       // Our pixels across half of it: with few of them, only its largest shapes.
       const few = (e.px * this.dpr) / this.cell;
       if (e.b.kind === 'sun') {
-        const m = compose(
-          e.p,
-          [
-            [1, 0, 0],
-            [0, 1, 0],
-            [0, 0, 1],
-          ],
-          e.k,
-        );
-        r.sun(m, e.b.R, M[e.b.row], M[e.b.core], e.px > 120 ? 0 : 1);
+        this.suns[e.b.id].draw(r, t, e.p, e.k, e.px);
         continue;
       }
       const w = this.worlds[e.b.id];

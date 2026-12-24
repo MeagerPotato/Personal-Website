@@ -2,6 +2,7 @@
 import { PAGES } from './content.js';
 import { BODIES, BODY } from './galaxy.js';
 import { SPACES } from './palette.js';
+import { LEVELS } from './sound.js';
 import { clamp, project, norm, sub, dot } from './math.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -53,9 +54,17 @@ export class UI {
     });
     $('#close').addEventListener('click', () => app.go('fly'));
     this.prompt.addEventListener('click', () => this.near && app.open(this.near));
-    $('#sound').addEventListener('click', () => {
-      const on = app.sound.toggle();
-      $('#sound').setAttribute('aria-pressed', on);
+    const sound = $('#sound');
+    sound.addEventListener('click', () => {
+      app.sound.next();
+      const { level } = app.sound,
+        says = sound.querySelector('span');
+      sound.dataset.level = level;
+      sound.setAttribute('aria-label', `Sound: ${LEVELS[level]}`);
+      says.textContent = LEVELS[level];
+      sound.classList.add('says');
+      clearTimeout(this.hush);
+      this.hush = setTimeout(() => sound.classList.remove('says'), 1400);
     });
     this.page.addEventListener('click', (e) => {
       const el = e.target.closest('[data-spot]');
@@ -584,8 +593,8 @@ function pageHtml(p, b) {
           `<section data-part="${id}"><h2>${s.title}</h2>${s.jobs ? `<ol class="cv">${s.jobs.map(jobHtml).join('')}</ol>` : facts(s.facts)}</section>`,
       )
       .join('')}
-    ${kids.length ? `<section class="kids">${b.kind === 'sun' ? '' : '<h2>Its moons</h2>'}${kidsHtml(kids)}</section>` : ''}
-    ${p.spots ? `<section class="spots"><ul>${Object.entries(p.spots).map(spotHtml).join('')}</ul></section>` : ''}`;
+    ${p.spots ? `<section class="spots"><ul>${Object.entries(p.spots).map(spotHtml).join('')}</ul></section>` : ''}
+    ${kids.length ? `<section class="kids">${b.kind === 'sun' ? '' : '<h2>Its moons</h2>'}${kidsHtml(kids)}</section>` : ''}`;
 }
 const kidsHtml = (kids) =>
   `<ul>${kids

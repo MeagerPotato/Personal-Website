@@ -267,39 +267,12 @@ export const PAGES = {
       'how-it-is-built': ['Twelve papers', 'On the site, each with its LaTeX source.'],
     },
   },
-  'fish-onboarding': {
-    title: 'Fish Onboarding',
-    summary: 'Learn Canadian Fish in about four minutes, by playing it.',
-    status: 'Shipped',
-    when: 'Aug 2026',
-    role: 'Solo',
-    stack: 'TypeScript, React, Vite',
-    links: [
-      ['Open it', 'https://fish-onboarding.vercel.app'],
-      ['Code', GIT + 'Fish-Onboarding'],
-    ],
-    spots: {
-      'first-step': ['Eight steps', '448 words in total.'],
-      'first-checkpoint': [
-        'Two checkpoints',
-        'You make the move yourself. Both can be solved by deduction.',
-      ],
-      'nothing-is-hand-waved': [
-        'The real rules',
-        'Every step runs through the game’s own rules engine, and tests hold it to that.',
-      ],
-      'colour-never-carries-meaning-alone': [
-        'Works without color',
-        'Shape, glyph and border carry the meaning too.',
-      ],
-      'small-parcel': ['82 KB', 'The whole guide, gzipped. No accounts, no backend.'],
-      'cheat-sheet': ['Cheat sheet', 'Everything else, on a page you can print.'],
-    },
-  },
-  'fish-online': {
-    title: 'Fish Online',
-    summary: 'Canadian Fish online, beyond a single room code.',
+  declare: {
+    title: 'DECLARE',
+    summary: 'A Fish bot tournament I’m hosting with friends in 2027.',
     status: 'Planned',
+    when: '2027',
+    links: [['Open it', 'https://fishbot.dev']],
   },
   'model-rocketry': {
     title: 'Model Rocketry',

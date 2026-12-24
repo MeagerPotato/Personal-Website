@@ -467,7 +467,7 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }
-  sun(m, R, row, core, lod = 1) {
+  sun(m, R, row, core, kind, lod = 1) {
     const gl = this.gl,
       u = this.use(this.p.sun),
       g = this.balls[lod];
@@ -479,6 +479,7 @@ export class Renderer {
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1i(u.uRow, row);
     gl.uniform1i(u.uCore, core);
+    gl.uniform1i(u.uKind, kind);
     this.bind(1, this.level, u.uB);
     gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(g.vao);
