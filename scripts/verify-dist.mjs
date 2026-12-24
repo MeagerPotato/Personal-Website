@@ -1,31 +1,19 @@
-// Last step of `npm run verify`. Asserts properties of the BUILT site, so the same checks would
-// validate any replacement for the page shell (docs/PLAN.md §5.1, "exit insurance").
+// Last step of `npm run verify`. Asserts properties of the BUILT site:
 //
-//   1. dist/_headers exists and its CSP placeholder was filled
-//   2. nothing dev-only leaked into production: the /lab page, the live tuning panel (lil-gui)
-//   3. every internal link and asset reference resolves, and page links end with "/"; every
-//      page names a link-preview image (og:image) that is absolute, on this site, and exists
-//  3b. OLD URLS (dist/_redirects): each one exact path, 301, to a page of this build, and never
-//      a page itself nor linked to (link where it goes instead)
-//   4. PLAIN-MODE PURITY: no page can reach three.js through static imports. The engine must
-//      only ever be reachable through a dynamic import(), which plain mode never executes.
-//   5. WEIGHT BUDGETS: what plain mode costs per page, the fonts every page preloads, and what
-//      the lazy engine costs in total.
-//   6. NO PLACEHOLDER COPY: "TODO(copy)" may sit in drafts and in source, never in what ships.
-//   7. SWAP CONTRACT: outside <main> and [data-page-head], every page is byte-identical (the
-//      nav's aria-current aside), and has exactly one <h1>. The router (Phase 2) swaps only
-//      those parts, so this is what makes a soft navigation end in the same DOM as a hard one.
-//  7b. CARDS: inside <main>, every one of those pages but the home page is a list of cards: a
-//      first <div data-card> with the <h1>, then at most eight <section data-card>, each opening
-//      with an <h2 id> that links to its own fragment (scripts/lib/cards.mjs). The home page has
-//      none.
-//   8. THE RESUME'S PDF says what the resume page says: it is the file config/resume-pdf.json
-//      describes, printed from this very page and print stylesheet (`npm run resume-pdf`).
-//   9. THE CLOSE-UP CHUNK: the emblem worlds' close-up rows and motions are one chunk of their
-//      own, loaded only through import() and within their budget (scripts/lib/closeup.mjs).
+//   1. HEADERS: dist/_headers exists, its CSP names the inline script and style that shipped, and
+//      allows nothing inline or evaluated beyond them.
+//   2. LINKS: every internal link and asset resolves, page links end with "/", every page names a
+//      link-preview image that exists, and every link to another site opens without an opener.
+//   3. OLD URLS (dist/_redirects): each one exact path, 301, to a page of this build, and never a
+//      page itself nor linked to.
+//   4. PAGES: every page has one <h1>, a title and a description of its own, no inline handlers, and
+//      its words in the HTML.
+//   5. WEIGHT: what a page costs without the galaxy, its fonts, and what the galaxy costs in total.
+//      The galaxy is only ever reached through import(): a plain page never downloads it.
+//   6. NO PLACEHOLDER COPY and nothing that is only for development.
+//   7. THE RESUME'S PDF says what the resume page says.
 
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { posix, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { toPosix, walk } from './lib/fs.mjs';
@@ -34,39 +22,24 @@ import {
   extractEagerScripts,
   extractStaticImports,
   extractUrls,
-  firstDifference,
-  isPlainOnly,
   metaContent,
-  pageSkeleton,
+  parseAttributes,
   toSitePath,
 } from './lib/html.mjs';
-import { cardProblems, homeCardProblems } from './lib/cards.mjs';
-import { CLOSE_UP_CHUNK, CLOSE_UP_BUDGET, closeUpProblems } from './lib/closeup.mjs';
 import { REDIRECTS, redirectProblems } from './lib/redirects.mjs';
-import { RESUME_PAGE, RESUME_PDF, RESUME_PDF_LOCK, resumePdfProblems } from './lib/resume-pdf.mjs';
+import { RESUME_PDF, RESUME_PDF_LOCK, resumePdfProblems } from './lib/resume-pdf.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DIST = resolve(ROOT, 'dist');
-// three.js keeps "THREE.<Class>: ..." strings in its warnings, which survive minification.
-const ENGINE_MARKER = /THREE\.[A-Z]\w+/;
 
 // Tripwires, not targets, in gzip -9 bytes (a stable stand-in for what Cloudflare sends).
 // Raise one deliberately, in a PR that says why.
 const BUDGET = {
-  /** HTML + CSS + every script a page loads WITHOUT a dynamic import: the cost of plain mode. */
+  /** HTML + CSS + every script a page loads WITHOUT import(): the cost of a plain page. */
   plainPage: 30 * 1024,
-  /**
-   * All JavaScript reachable only through import(): what universe mode costs on top. 180 KiB until
-   * 2026-09-23, when Allen raised it to 220 for Phase 3 (the map, the lanes, the traffic, a glTF
-   * loader), and 220 until 2026-10-06, when Allen raised it to 250 for the look, the cards, the
-   * flight deck and hyperspace: docs/PLAN.md §9. Plain mode never downloads any of it.
-   */
-  lazyScripts: 250 * 1024,
-  /**
-   * Every font a page PRELOADS, in raw bytes (woff2 is compressed already): fetched with the page
-   * in both modes, so part of what a first visit costs, and counted on its own line so that a
-   * second face or weight cannot slip in unnoticed. One variable face (Outfit, Latin) is 32 KiB.
-   */
+  /** Everything a first visit downloads: the heaviest page, its fonts, and the whole galaxy. */
+  total: 250 * 1024,
+  /** Every font a page PRELOADS, in raw bytes (woff2 is compressed already). */
   fonts: 40 * 1024,
 };
 
@@ -106,30 +79,17 @@ if (!sitePaths.has('/_headers')) {
   errors.push('dist/_headers is missing (postbuild did not run)');
 } else {
   const headers = await readFile(resolve(DIST, '_headers'), 'utf8');
-  if (headers.includes('__INLINE_HASHES__'))
-    errors.push('dist/_headers still has the CSP placeholder');
-  if (!/script-src[^;]*'sha256-/.test(headers)) {
-    errors.push('dist/_headers CSP has no inline-script hash: the mode script would be blocked');
-  }
+  if (/__\w+__/.test(headers)) errors.push('dist/_headers still has a placeholder');
+  for (const part of ['script-src', 'style-src'])
+    if (!new RegExp(`${part}[^;]*'sha256-`).test(headers))
+      errors.push(`dist/_headers: ${part} has no hash, so the inline one would be blocked`);
+  if (
+    /'unsafe-|\*[ ;]| https?:[ ;]/.test(headers.split('\n').find((l) => /Security-Policy/.test(l)))
+  )
+    errors.push('dist/_headers: the CSP allows something unsafe or everything');
 }
 
-// 2 --- dev-only things ---------------------------------------------------------------------
-if (existsSync(resolve(DIST, 'lab'))) errors.push('dist/lab exists: the dev-only /lab page leaked');
-
-// The tuning panel and the lab are imported behind `import.meta.env.DEV`, which a production
-// build removes. lil-gui names its CSS classes after itself and the lab names its scene
-// 'universe-lab'; both strings survive minification.
-for (const file of files.filter((name) => name.endsWith('.js') || name.endsWith('.css'))) {
-  const text = await readFile(file, 'utf8');
-  if (text.includes('lil-gui')) {
-    errors.push(`${sitePathOf(file)} contains lil-gui: the dev-only tuning panel leaked`);
-  }
-  if (text.includes('universe-lab') || text.includes('lab-host')) {
-    errors.push(`${sitePathOf(file)} contains the dev-only lab`);
-  }
-}
-
-// 3 --- links ---------------------------------------------------------------------------------
+// 2 --- links ---------------------------------------------------------------------------------
 const pagePathOf = (file) => sitePathOf(file).replace(/(^|\/)index\.html$/, '$1');
 
 const pages = [];
@@ -162,6 +122,14 @@ for (const file of htmlFiles) {
   }
 }
 
+for (const { pagePath, html } of pages)
+  for (const [, source] of html.matchAll(/<a\b([^>]*)>/gi)) {
+    const { href = '', target, rel = '' } = parseAttributes(source);
+    if (/^http:/.test(href)) errors.push(`${pagePath}: "${href}" is not https`);
+    if (/^https:/.test(href) && !(target === '_blank' && rel.split(' ').includes('noopener')))
+      errors.push(`${pagePath}: "${href}" must open with target="_blank" rel="noopener"`);
+  }
+
 // Link previews are fetched by crawlers from another origin, so the URL must be absolute, and it
 // must point at a file this build actually produced.
 for (const page of pages) {
@@ -178,7 +146,7 @@ for (const page of pages) {
   }
 }
 
-// 3b --- old URLs ------------------------------------------------------------------------------
+// 3 --- old URLs ------------------------------------------------------------------------------
 // public/_redirects is the promise that a URL once shared keeps working (/systems/code/ became
 // /systems/software/). Without the file every old URL would quietly 404, so it must be there.
 if (!sitePaths.has(REDIRECTS)) {
@@ -192,173 +160,85 @@ if (!sitePaths.has(REDIRECTS)) {
   );
 }
 
-// 4 --- plain-mode purity -------------------------------------------------------------------
+// 4 --- pages -----------------------------------------------------------------------------------
+const said = new Map();
+for (const { pagePath, html } of pages) {
+  const headings = html.match(/<h1[\s>]/gi)?.length ?? 0;
+  if (headings !== 1) errors.push(`${pagePath}: has ${headings} <h1> elements`);
+  if (/<[a-z][^>]*\s(?:on[a-z]+|style)=/i.test(html))
+    errors.push(`${pagePath}: has an inline handler or style, which the CSP blocks`);
+  for (const [what, text] of [
+    ['title', /<title>([^<]+)<\/title>/.exec(html)?.[1]],
+    ['description', metaContent(html, 'description')],
+  ]) {
+    if (!text) errors.push(`${pagePath}: has no ${what}`);
+    else if (said.has(text)) errors.push(`${pagePath}: same ${what} as ${said.get(text)}`);
+    said.set(text, pagePath);
+  }
+}
+
+// 5 --- weight ----------------------------------------------------------------------------------
+const GALAXY = /^\/app\/[0-9a-f]{12}\/.*\.js$/;
 const scriptSource = new Map();
-for (const sitePath of sitePaths) {
+for (const sitePath of sitePaths)
   if (sitePath.endsWith('.js'))
     scriptSource.set(sitePath, await readFile(resolve(DIST, `.${sitePath}`), 'utf8'));
-}
-const engineChunks = [...scriptSource].filter(([, js]) => ENGINE_MARKER.test(js)).map(([p]) => p);
-
-/** Chunks reachable from `entry` through STATIC imports only, each mapped to its importer. */
-function staticClosure(entry) {
-  const importers = new Map([[entry, null]]);
-  const queue = [entry];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    for (const specifier of extractStaticImports(scriptSource.get(current) ?? '')) {
-      const next = toSitePath(specifier, current);
-      if (next && scriptSource.has(next) && !importers.has(next)) {
-        importers.set(next, current);
-        queue.push(next);
-      }
-    }
-  }
-  return importers;
+const galaxy = [...scriptSource.keys()].filter((path) => GALAXY.test(path));
+if (new Set(galaxy.map((path) => path.split('/')[2])).size !== 1)
+  errors.push('dist/app must hold exactly one galaxy');
+let galaxyWeight = 0;
+for (const path of galaxy) {
+  galaxyWeight += await gzipSize(path);
+  if (extractStaticImports(scriptSource.get(path)).some((from) => !from.startsWith('.')))
+    errors.push(`${path}: imports something that is not its own`);
 }
 
-const eagerScripts = new Set();
+/** Every script reachable from `entry` without import(). */
+function eager(entry, found = new Set()) {
+  if (found.has(entry) || !scriptSource.has(entry)) return found;
+  found.add(entry);
+  for (const specifier of extractStaticImports(scriptSource.get(entry)))
+    eager(toSitePath(specifier, entry), found);
+  return found;
+}
+let heaviest = { weight: 0 };
 for (const page of pages) {
-  page.scripts = new Set();
-  for (const url of extractEagerScripts(page.html)) {
-    const entry = toSitePath(url, page.pagePath);
-    if (!entry || !scriptSource.has(entry)) continue;
-
-    const importers = staticClosure(entry);
-    for (const chunk of importers.keys()) {
-      page.scripts.add(chunk);
-      eagerScripts.add(chunk);
-    }
-    for (const chunk of engineChunks.filter((path) => importers.has(path))) {
-      const trail = [];
-      for (let step = chunk; step; step = importers.get(step)) trail.unshift(step);
-      errors.push(
-        `${page.pagePath}: three.js is reachable WITHOUT a dynamic import via ` +
-          `${trail.join(' -> ')}. Plain mode would download the engine.`,
-      );
-    }
-  }
-}
-
-// 5 --- weight budgets ------------------------------------------------------------------------
-let heaviest = { pagePath: '', weight: 0 };
-for (const page of pages) {
+  const scripts = new Set();
+  for (const url of extractEagerScripts(page.html)) eager(toSitePath(url, page.pagePath), scripts);
+  if ([...scripts].some((path) => GALAXY.test(path)))
+    errors.push(`${page.pagePath}: a plain page would download the galaxy`);
   let weight = await gzipSize(sitePathOf(page.file));
-  for (const asset of [...page.stylesheets, ...page.scripts]) weight += await gzipSize(asset);
-  if (weight > heaviest.weight) heaviest = { pagePath: page.pagePath, weight };
-  if (weight > BUDGET.plainPage) {
-    errors.push(
-      `${page.pagePath}: plain mode weighs ${kib(weight)} gzipped (HTML + CSS + eager JS); ` +
-        `the budget is ${kib(BUDGET.plainPage)}`,
-    );
-  }
+  for (const asset of [...page.stylesheets, ...scripts]) weight += await gzipSize(asset);
+  if (weight > BUDGET.plainPage)
+    errors.push(`${page.pagePath}: weighs ${kib(weight)}; the budget is ${kib(BUDGET.plainPage)}`);
+  let fonts = 0;
+  for (const href of preloadedFonts(page.html))
+    if (sitePaths.has(href)) fonts += (await readFile(resolve(DIST, `.${href}`))).length;
+  if (fonts > BUDGET.fonts)
+    errors.push(`${page.pagePath}: ${kib(fonts)} of fonts; the budget is ${kib(BUDGET.fonts)}`);
+  if (weight + fonts > heaviest.weight)
+    heaviest = { pagePath: page.pagePath, weight: weight + fonts };
 }
+const total = heaviest.weight + galaxyWeight;
+if (total > BUDGET.total)
+  errors.push(`a first visit weighs ${kib(total)}; the budget is ${kib(BUDGET.total)}`);
 
-let heaviestFonts = { pagePath: '', weight: 0 };
-for (const page of pages) {
-  let weight = 0;
-  for (const href of preloadedFonts(page.html)) {
-    const target = toSitePath(href, page.pagePath);
-    // A preload of a file that is not there is already a broken reference (3).
-    if (target && sitePaths.has(target))
-      weight += (await readFile(resolve(DIST, `.${target}`))).length;
-  }
-  if (weight > heaviestFonts.weight) heaviestFonts = { pagePath: page.pagePath, weight };
-  if (weight > BUDGET.fonts) {
-    errors.push(
-      `${page.pagePath}: preloads ${kib(weight)} of fonts; the budget is ${kib(BUDGET.fonts)}`,
-    );
-  }
-}
+// 6 --- nothing unfinished, nothing only for development ------------------------------------------
+for (const file of files.filter((path) => /\.(html|js|json|xml|txt)$/.test(path)))
+  if (/TODO\b|\blocalhost\b|[Ll]orem ipsum/.test(await readFile(file, 'utf8')))
+    errors.push(`${sitePathOf(file)}: contains a TODO, "localhost" or placeholder text`);
+if ([...sitePaths].some((path) => /lab|\.map$/.test(path) || path.endsWith('.md')))
+  errors.push('dist/ holds the lab, a source map or notes');
 
-let lazyWeight = 0;
-for (const sitePath of scriptSource.keys()) {
-  if (!eagerScripts.has(sitePath)) lazyWeight += await gzipSize(sitePath);
-}
-if (lazyWeight > BUDGET.lazyScripts) {
-  errors.push(
-    `lazy JavaScript (the engine) weighs ${kib(lazyWeight)} gzipped; ` +
-      `the budget is ${kib(BUDGET.lazyScripts)}`,
-  );
-}
-
-// 6 --- no placeholder copy -------------------------------------------------------------------
-const PLACEHOLDER = 'TODO(copy)';
-for (const file of files.filter((path) => /\.(html|json|xml|txt)$/.test(path))) {
-  if ((await readFile(file, 'utf8')).includes(PLACEHOLDER)) {
-    errors.push(
-      `${sitePathOf(file)}: contains "${PLACEHOLDER}". Write the copy, or mark it a draft.`,
-    );
-  }
-}
-
-// 7 --- swap contract ---------------------------------------------------------------------------
-const swappable = pages.filter((page) => !isPlainOnly(page.html));
-let reference = null;
-// Shortest path first, so the home page is the reference everything else is compared with.
-for (const page of [...swappable].sort((a, b) => a.pagePath.length - b.pagePath.length)) {
-  const headings = page.html.match(/<h1[\s>]/gi)?.length ?? 0;
-  if (headings !== 1) {
-    errors.push(`${page.pagePath}: has ${headings} <h1> elements; the router focuses THE heading`);
-  }
-
-  let skeleton;
-  try {
-    skeleton = pageSkeleton(page.html);
-  } catch (error) {
-    errors.push(`${page.pagePath}: ${error.message}`);
-    continue;
-  }
-  if (reference === null) {
-    reference = { pagePath: page.pagePath, skeleton };
-    continue;
-  }
-  const difference = firstDifference(reference.skeleton, skeleton);
-  if (difference) {
-    errors.push(
-      [
-        `${page.pagePath}: differs from ${reference.pagePath} outside <main> and ` +
-          `[data-page-head], at character ${difference.index}`,
-        `${reference.pagePath} has ${difference.expected}`,
-        `${page.pagePath} has ${difference.actual}`,
-        'Per-page markup belongs inside <main>; per-page <head> nodes need data-page-head.',
-      ].join('\n      '),
-    );
-  }
-}
-
-// 7b --- cards ----------------------------------------------------------------------------------
-// The same pages again, from the inside: what a page says is a list of cards, so that every
-// layout of it (a column, a panel, a sheet, cards round a body) reads the one markup.
-for (const page of swappable) {
-  let problems;
-  try {
-    problems = page.pagePath === '/' ? homeCardProblems(page.html) : cardProblems(page.html);
-  } catch {
-    // No single <main>: said above, under 7.
-    continue;
-  }
-  errors.push(...problems.map((problem) => `${page.pagePath}: ${problem}`));
-}
-
-// 8 --- the resume's PDF ------------------------------------------------------------------------
-const readIfThere = (path, encoding) => (existsSync(path) ? readFile(path, encoding) : null);
-const resumeLock = await readIfThere(resolve(ROOT, RESUME_PDF_LOCK), 'utf8');
+// 7 --- the resume's PDF ------------------------------------------------------------------------
 errors.push(
   ...resumePdfProblems({
-    lock: resumeLock === null ? null : JSON.parse(resumeLock),
-    pdf: await readIfThere(resolve(DIST, RESUME_PDF.slice(1))),
-    html: await readIfThere(resolve(DIST, RESUME_PAGE.slice(1), 'index.html'), 'utf8'),
-    css: await readIfThere(resolve(ROOT, 'src', 'styles', 'global.css'), 'utf8'),
+    lock: JSON.parse(await readFile(resolve(ROOT, RESUME_PDF_LOCK), 'utf8')),
+    pdf: await readFile(resolve(DIST, RESUME_PDF.slice(1))),
+    html: await readFile(resolve(DIST, 'resume/index.html'), 'utf8'),
+    css: await readFile(resolve(ROOT, 'src/styles/site.css'), 'utf8'),
   }),
 );
-
-// 9 --- the close-up chunk ----------------------------------------------------------------------
-// The first frame needs none of it (far away every world is its still), so every visit that never
-// comes near a world is spared it, as long as nothing pulls it into a chunk loaded before.
-const closeUpChunk = [...scriptSource.keys()].find((path) => CLOSE_UP_CHUNK.test(path));
-for (const path of scriptSource.keys()) if (CLOSE_UP_CHUNK.test(path)) await gzipSize(path);
-errors.push(...closeUpProblems(scriptSource, (path) => gzipCache.get(path) ?? Infinity));
 
 // --- report ------------------------------------------------------------------------------------
 if (errors.length > 0) {
@@ -366,15 +246,8 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `verify-dist: OK. ${htmlFiles.length} page(s), ${linkCount} internal reference(s), ` +
-    `${engineChunks.length} engine chunk(s), none statically reachable from any page; ` +
-    `${swappable.length} page(s) share one skeleton.\n` +
-    `  plain mode: heaviest page ${heaviest.pagePath} = ${kib(heaviest.weight)} ` +
-    `of ${kib(BUDGET.plainPage)}; lazy JS = ${kib(lazyWeight)} of ${kib(BUDGET.lazyScripts)} (gzip)\n` +
-    `  close-up chunk: ${kib(gzipCache.get(closeUpChunk) ?? 0)} of ${kib(CLOSE_UP_BUDGET)} (gzip)\n` +
-    `  fonts: heaviest page ${heaviestFonts.pagePath || '(none)'} preloads ` +
-    `${kib(heaviestFonts.weight)} of ${kib(BUDGET.fonts)} (woff2, as sent)`,
+  `verify-dist: OK. ${pages.length} pages, ${linkCount} internal references.\n` +
+    `  a first visit: ${kib(total)} of ${kib(BUDGET.total)}, of which the galaxy ` +
+    `${kib(galaxyWeight)} (${galaxy.length} files); heaviest page ${heaviest.pagePath} with its fonts ` +
+    kib(heaviest.weight),
 );
-if (engineChunks.length === 0) {
-  console.warn('verify-dist: note: no chunk contains three.js, so the purity check was vacuous.');
-}

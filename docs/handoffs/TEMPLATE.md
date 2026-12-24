@@ -5,7 +5,7 @@ How to use this template (Claude fills it in; Allen pastes the finished file int
 - Copy to docs/handoffs/NN-title.md. One packet = one Astra session = one PR from `astra/NN-title`.
 - A packet must stand alone. Astra's usage is scarce: no exploring, no open questions.
 - Before handing off, Claude confirms: main is green; every knob Astra needs already exists as a
-  token or tuning key; baseline screenshots are committed; a /lab scene exists if 3D is involved.
+  value; baseline screenshots are committed; the lab shows it if 3D is involved.
 - Delete this comment.
 -->
 
@@ -24,8 +24,8 @@ packet. Read `AGENTS.md` and `docs/DESIGN.md` first, then only the files listed 
 
 Only these paths. Values are free to change; **keys are API** (do not rename or remove them).
 
-- `src/universe/design/…`
-- `src/styles/…`
+- `src/app/worlds/…`, `src/app/palette.js`
+- `src/styles/site.css`
 
 ## Read these first (5 files at most)
 
@@ -36,13 +36,12 @@ Only these paths. Values are free to change; **keys are API** (do not rename or 
 
 Screenshots of `main` at commit `<sha>`, in `docs/handoffs/NN-assets/`:
 
-| | Universe mode | Plain mode |
+| | Galaxy | Plain |
 | --- | --- | --- |
-| Desktop 1280×800 | `universe-desktop.png` | `plain-desktop.png` |
-| Phone 360×740 | `universe-phone.png` | `plain-phone.png` |
+| Desktop 1280×800 | `galaxy-desktop.png` | `plain-desktop.png` |
+| Phone 360×740 | `galaxy-phone.png` | `plain-phone.png` |
 
-Current tokens: see `src/universe/design/tokens.ts` (every key is also a CSS custom property:
-`color.ink.high` → `--color-ink-high`).
+Colours: `src/app/palette.js` (each space's eight are `--s0` to `--s7` on the page).
 
 ## Commands
 
@@ -58,12 +57,11 @@ npm run dev
 npm run verify
 ```
 
-`npm run dev` serves http://localhost:4321. Add `?plain` or `?universe` to any URL to switch modes.
+`npm run dev` serves http://localhost:4321. Add `?plain` to any URL for the plain page.
 
 Your PR also gets a second check, `e2e`: real browsers (Chromium, WebKit, a phone-sized Chromium)
-measure several lines of the checklist below on the built site: nothing scrolls sideways at 360
-and 320 px, every control is at least 44 px, axe finds no serious issue in either mode, keyboard
-focus lands where it should. It is not required for merging, but a red `e2e` after a restyle
+measure several lines of the checklist below on the built site: nothing scrolls sideways, axe finds no
+issue on any page, keyboard focus lands where it should. It is not required for merging, but a red `e2e` after a restyle
 almost certainly means one of those broke: read its report (an artifact of the run). To run it
 yourself: `npx playwright install chromium webkit` once, then `npm run e2e` (slow; optional).
 
@@ -71,11 +69,11 @@ yourself: `npx playwright install chromium webkit` once, then `npm run e2e` (slo
 
 - [ ] Text contrast is at least WCAG AA (4.5:1 body, 3:1 large text) on every surface it sits on
 - [ ] Touch targets are at least 44×44 px
-- [ ] No horizontal scroll at 360 px wide, in both modes
+- [ ] No horizontal scroll at 360 px wide, with and without the galaxy
 - [ ] With reduced motion requested, nothing animates and nothing is lost
-- [ ] Keyboard focus is always visible (uses `--color-focus`)
+- [ ] Keyboard focus is always visible (gold)
 - [ ] Plain mode still looks designed, not like a fallback
-- [ ] No hex colours outside `tokens.ts`; no new dependencies; no renamed keys
+- [ ] No new dependencies; no renamed keys
 - [ ] `npm run verify` is green
 - [ ] <!-- packet-specific checks -->
 

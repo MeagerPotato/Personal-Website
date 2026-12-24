@@ -6,25 +6,19 @@
 // The npm script builds first: the PDF is printed from dist/. It needs Playwright's Chromium
 // (`npx playwright install chromium`, once), which is why it is NOT part of the build: the PDF is
 // committed, and Cloudflare's build never needs a browser. Run it after changing the resume (its
-// YAML, its page or the print section of the stylesheet), then `npm run verify` and commit both
-// files.
+// words in src/app/content.js, or the paper section of the stylesheet), then `npm run verify` and
+// commit both files.
 
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { chromium } from '@playwright/test';
-import {
-  RESUME_PAGE,
-  RESUME_PDF,
-  RESUME_PDF_LOCK,
-  resumeFingerprint,
-  sha256,
-} from './lib/resume-pdf.mjs';
+import { RESUME_PDF, RESUME_PDF_LOCK, resumeFingerprint, sha256 } from './lib/resume-pdf.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DIST = join(ROOT, 'dist');
-const PAGE_FILE = join(DIST, ...RESUME_PAGE.split('/').filter(Boolean), 'index.html');
+const PAGE_FILE = join(DIST, 'resume', 'index.html');
 const OUT = join(ROOT, 'public', RESUME_PDF.slice(1));
 
 const TYPES = {
@@ -34,23 +28,13 @@ const TYPES = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
   '.woff2': 'font/woff2',
 };
 
-const STYLESHEET = join(ROOT, 'src', 'styles', 'global.css');
+const STYLESHEET = join(ROOT, 'src', 'styles', 'site.css');
 
 if (!existsSync(PAGE_FILE)) {
   console.error('resume-pdf: dist/ has no resume page. Run `npm run resume-pdf`, which builds.');
-  process.exit(1);
-}
-// The page is printed with dist/'s stylesheet but the lock records the source's: they must be the
-// same edit, or a stale print would be recorded as a fresh one.
-if (statSync(STYLESHEET).mtimeMs > statSync(PAGE_FILE).mtimeMs) {
-  console.error(
-    'resume-pdf: dist/ is older than the stylesheet. Run `npm run resume-pdf`, which builds.',
-  );
   process.exit(1);
 }
 
@@ -78,26 +62,20 @@ const browser = await chromium.launch();
 let pdf;
 try {
   const page = await browser.newPage();
-  // Plain mode: paper is always the plain layout, and the 3D engine has no business here.
-  await page.goto(`http://127.0.0.1:${port}${RESUME_PAGE}?plain`, { waitUntil: 'networkidle' });
-  // (These callbacks run in the page, where globalThis is the window.)
-  await page.evaluate(() => globalThis.document.fonts.ready);
-  // The PDF's own title, which a PDF reader shows and a screen reader announces first.
-  const name = (await page.locator('.resume-name').textContent())?.trim();
-  if (!name) throw new Error('the resume page has no .resume-name');
-  await page.evaluate((title) => {
-    globalThis.document.title = title;
-  }, `${name}, resume`);
-  // On paper the name IS the heading (the page's own <h1>, "Resume", is the screen's), and a
-  // tagged PDF takes its structure from what the browser tells assistive technology: make the
-  // name its level-1 heading, for this print only. The page itself keeps its one <h1>.
-  await page.locator('.resume-name').evaluate((element) => {
-    element.setAttribute('role', 'heading');
-    element.setAttribute('aria-level', '1');
+  // Paper is always the plain page: the galaxy has no business here.
+  await page.goto(`http://127.0.0.1:${port}/resume/?plain`, { waitUntil: 'networkidle' });
+  await page.emulateMedia({ media: 'print' });
+  // (This callback runs in the page, where globalThis is the window.) The typeface for paper is only
+  // fetched once something is laid out in it.
+  await page.evaluate(async () => {
+    const { document } = globalThis;
+    document.title = 'Allen Hsieh, resume';
+    document.body.getBoundingClientRect();
+    await Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 10pt Outfit`)));
   });
-  // US Letter, the margins the stylesheet's @page asks for, and a tagged PDF (headings, lists and
-  // reading order survive, for screen readers and for applicant tracking systems).
-  pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: false, tagged: true, outline: true });
+  // US Letter, and a tagged PDF (headings, lists and reading order survive, for screen readers and for
+  // applicant tracking systems).
+  pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true, tagged: true, outline: true });
 } finally {
   await browser.close();
   server.close();

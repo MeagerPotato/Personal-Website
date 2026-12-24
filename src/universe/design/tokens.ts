@@ -1,15 +1,10 @@
 /**
  * DESIGN TOKENS: the single source of truth for colour, type, space and motion.
  *
- * Pure data with NO imports, so everything can read it: the engine, the Astro shell, the content
- * schemas, and tests. `src/site/tokens-css.ts` mirrors it into CSS custom properties
- * (`color.ink.high` -> `--color-ink-high`), so the 3D world and the DOM always share one palette;
- * the keys marked ENGINE ONLY are the ones it leaves out (`ENGINE_ONLY` there), because only the
- * 3D world paints with them and every plain page would carry them for nothing.
- * The engine renders with NoToneMapping, so a fully lit facet shows EXACTLY the hex written here.
- *
- * DESIGN SURFACE (docs/PLAN.md §5.6): values are free to change. Keys are API: renaming one is a
- * logic change, and TypeScript will point at every user. All values are CSS-ready strings.
+ * READ BY THE SUBDOMAIN SITES ONLY (sites/packages/design). allenkh.com itself was drawn anew in December
+ * 2026 and has its colours in src/app/palette.js; notes below on where a colour is used are about the
+ * site before that. Pure data with NO imports. Keys are API: renaming one breaks those sites. All values
+ * are CSS-ready strings.
  */
 export const tokens = {
   color: {
