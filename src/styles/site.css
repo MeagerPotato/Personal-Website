@@ -1159,6 +1159,8 @@ kbd {
 }
 [data-view='plain'] #panel {
   display: block;
+}
+[data-view='plain'] :is(#panel, #list) {
   border: 0;
 }
 [data-view='plain'] #list::after {
