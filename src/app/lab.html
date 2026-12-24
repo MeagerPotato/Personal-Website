@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8" /><title>Lab</title>
+<style>
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d24;
+    overflow: hidden;
+  }
+  canvas {
+    image-rendering: pixelated;
+    display: block;
+  }
+</style>
+<body>
+  <canvas id="c"></canvas>
+  <script type="module">
+    // One world on a turntable, or with ?star=software a sun. ?w=home&t=10&d=40&pitch=20&yaw=0&cell=2&sun=-60&space=home&run
+    import { Renderer } from './render.js';
+    import { World } from './world.js';
+    import { paint } from './paint.js';
+    import { Sun } from './suns.js';
+    import { BODY } from './galaxy.js';
+    import { stars } from './stars.js';
+    import { RAD } from './math.js';
+    const q = new URLSearchParams(location.search),
+      n = (k, d) => (q.has(k) ? +q.get(k) : d);
+    const r = new Renderer(document.getElementById('c')),
+      rec = (await import(`./worlds/${q.get('w') || 'home'}.js`)).default;
+    const w = new World(rec),
+      star = q.get('star'),
+      space = star || q.get('space') || rec.space || 'home',
+      st = stars(r);
+    const run = paint(w.recipe, n('tex', 1024));
+    let step = run.next();
+    while (!step.done) step = run.next();
+    w.take(r, step.value);
+    const sun = star && new Sun(r, BODY[star]);
+    r.space({ [space]: 1 });
+    const names = ['home', 'software', 'hardware', 'hackathons', 'research'];
+    const wells = names.map((k, i) => ({
+      x: k === space ? -120 : 4000 * (i + 1),
+      z: k === space ? -60 : 4000,
+      reach: 300,
+      pull: 1,
+    }));
+    function draw(t) {
+      const cell = n('cell', 1) * devicePixelRatio;
+      r.resize(
+        innerWidth,
+        innerHeight,
+        devicePixelRatio,
+        cell,
+        n('fine', 3),
+        (innerHeight * devicePixelRatio) / 270 / cell,
+      );
+      w.turn(t);
+      const d = n('d', 46),
+        p = n('pitch', 16) * RAD,
+        y = n('yaw', 0) * RAD,
+        e = [Math.sin(y) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(y) * Math.cos(p) * d];
+      r.camera(e, [0, n('up', 0), 0]);
+      if (sun) {
+        r.begin(t, wells, st);
+        sun.draw(r, t, [0, 0, 0], 1, n('px', 200));
+        r.halo([0, 0, 0], sun.b.R, 0.8, 0.8, null, true);
+        return r.end();
+      }
+      const sa = n('sun', -62) * RAD,
+        light = [Math.sin(sa) * 300, n('high', 110), Math.cos(sa) * 300];
+      r.shadows(w.pos, w.R * 1.35, light, () => w.draw(r, t, light));
+      r.begin(t, wells, st);
+      w.draw(r, t, light);
+      r.halo(w.pos, w.R, 0.26, rec.air ?? 0.8, light);
+      r.end();
+    }
+    window.draw = draw;
+    if (q.has('run')) {
+      const f = (ms) => {
+        draw(ms / 1000);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    } else draw(n('t', 0));
+    document.title = 'ready';
+  </script>
+</body>

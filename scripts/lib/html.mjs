@@ -44,7 +44,12 @@ export function extractInlineScripts(html) {
   return scripts;
 }
 
-/** CSP source expression for an inline script body, e.g. 'sha256-AbCd...='. */
+/** The bodies of inline <style> elements, exactly as written. */
+export function extractInlineStyles(html) {
+  return [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1]);
+}
+
+/** CSP source expression for an inline script or style body, e.g. 'sha256-AbCd...='. */
 export function cspHash(code) {
   return `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`;
 }
@@ -88,7 +93,7 @@ const REEXPORT_RE = /\bexport\s*[\w*${}\s,]*?\s*from\s*["']([^"']+)["']/g;
 
 /**
  * Specifiers a built chunk imports STATICALLY. Dynamic `import("...")` is excluded on purpose:
- * that is exactly the seam plain mode relies on (the engine is only ever reached dynamically).
+ * a plain page relies on it (the galaxy is only ever reached dynamically).
  */
 export function extractStaticImports(js) {
   const specifiers = new Set();
@@ -106,62 +111,6 @@ export function toSitePath(url, pagePath) {
   if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) return null;
   const resolved = new URL(url, `https://site.invalid${pagePath}`);
   return decodeURIComponent(resolved.pathname);
-}
-
-// --- the swap contract (docs/PLAN.md §5.1) ---------------------------------------------------------
-
-const MAIN_OPEN_RE = /<main\b[^>]*>/gi;
-const MAIN_CLOSE = '</main>';
-const PAGE_HEAD_PAIRED_RE =
-  /<(title|script|style)\b[^>]*\sdata-page-head\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-const PAGE_HEAD_VOID_RE = /<(?:meta|link)\b[^>]*\sdata-page-head\b[^>]*>/gi;
-const ARIA_CURRENT_RE = /\saria-current\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
-
-/** Pages that never boot the engine (the 404). The router never swaps one in, so they are exempt. */
-export function isPlainOnly(html) {
-  return /<html\b[^>]*\sdata-plain-only\b/i.test(html);
-}
-
-/**
- * A page with everything the router swaps taken out: the children of <main>, every
- * [data-page-head] node, and the nav's aria-current attributes. What is left must be
- * byte-identical on every page, or a soft navigation and a hard one would end in different DOMs.
- */
-export function pageSkeleton(html) {
-  const { start, end } = mainBounds(html);
-  // <main> is emptied FIRST, so nothing a page says inside it can look like a head node.
-  return (html.slice(0, start) + html.slice(end))
-    .replace(PAGE_HEAD_PAIRED_RE, '')
-    .replace(PAGE_HEAD_VOID_RE, '')
-    .replace(ARIA_CURRENT_RE, '');
-}
-
-/** What a page says inside its one <main>: everything the router would swap in. */
-export function mainContent(html) {
-  const { start, end } = mainBounds(html);
-  return html.slice(start, end);
-}
-
-/** Where the children of the page's one <main> begin and end. */
-function mainBounds(html) {
-  const opens = [...html.matchAll(MAIN_OPEN_RE)];
-  const close = html.lastIndexOf(MAIN_CLOSE);
-  if (opens.length !== 1 || close < 0 || html.indexOf(MAIN_CLOSE) !== close) {
-    throw new Error('expected exactly one <main> element');
-  }
-  return { start: opens[0].index + opens[0][0].length, end: close };
-}
-
-/** Where two strings first differ, with a little context: an error message a person can act on. */
-export function firstDifference(expected, actual, context = 70) {
-  if (expected === actual) return null;
-  let index = 0;
-  while (index < expected.length && index < actual.length && expected[index] === actual[index]) {
-    index += 1;
-  }
-  const from = Math.max(0, index - context);
-  const excerpt = (text) => JSON.stringify(text.slice(from, index + context));
-  return { index, expected: excerpt(expected), actual: excerpt(actual) };
 }
 
 // --- <head> metadata -------------------------------------------------------------------------------

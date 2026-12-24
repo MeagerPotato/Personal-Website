@@ -1,153 +1,144 @@
 ---
-// The one page skeleton. Markup only ("thin Astro", docs/PLAN.md §5.1): no client logic here.
-//
-// The same <main> is the whole page in plain mode and the info panel in universe mode. Which one
-// you get is decided by html[data-mode], set before first paint by src/shell/mode.inline.js.
-import Head from '../components/Head.astro';
+// The one page there is. `name` says what it shows ('home', 'projects', or the id of a body), and its
+// words are in the HTML: without JavaScript or WebGL it is an ordinary page (data-view="plain"),
+// and otherwise the galaxy (src/app) starts behind the same words.
+import '../styles/site.css';
+import { BODY } from '../app/galaxy.js';
+import { currentOf, homeHtml, listHtml, pageHtml, titleOf, whereHtml } from '../app/html.js';
+import { hrefOf } from '../app/routes.js';
 import { site } from '../config/site';
-import { navCurrent } from '../site/nav';
-import type { PreviewImage } from '../site/seo';
-import { routes } from '../site/routes';
-import '../styles/global.css';
+import mode from '../shell/mode.inline.js?raw';
+import { absolute, dataOf, descriptionOf, toLd } from '../site/seo';
+import { spacesCss } from '../site/spaces';
 
 interface Props {
-  title: string;
-  description: string;
-  /** Pages that must never boot the engine (the 404). */
-  plainOnly?: boolean;
-  noindex?: boolean;
-  /** The link-preview picture; the site's default card when left out. */
-  image?: PreviewImage | undefined;
-  /** schema.org nodes for this page, built by src/site/seo.ts. */
-  jsonLd?: ReadonlyArray<Record<string, unknown>> | undefined;
+  /** Left out by the 404: that page shows its own words, and never the galaxy. */
+  name?: string;
 }
-
-const { title, description, plainOnly = false, noindex = false, image, jsonLd } = Astro.props;
-const { pathname } = Astro.url;
+const { name } = Astro.props;
+const body = name
+  ? (BODY as unknown as Record<string, { space: string } | undefined>)[name]
+  : undefined;
+const start = !name ? undefined : name === 'home' ? 'home' : body ? 'at' : 'map';
+const title = name ? titleOf(name) : 'Not found, Allen';
+const description = name ? descriptionOf(name) : 'There is nothing at this address.';
+const canonical = absolute(Astro.url.pathname);
+const data = name ? dataOf(name) : [];
+const nav = [
+  ['projects', 'Projects'],
+  ['about', 'About'],
+  ['resume', 'Resume'],
+  ['contact', 'Contact'],
+] as const;
 ---
 
 <!doctype html>
-<html lang={site.locale} data-plain-only={plainOnly ? '' : undefined}>
+<html
+  lang="en"
+  data-view="plain"
+  data-start={start}
+  data-space={body?.space ?? 'home'}
+  data-page={body || !name ? '' : undefined}
+>
   <head>
-    <Head title={title} description={description} noindex={noindex} image={image} jsonLd={jsonLd} />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script is:inline set:html={mode}></script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {!name && <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={absolute('/og/default.png')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Allen, in pixel letters, beside a small planet with forests, a bay and a red bridge."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    {data.length > 0 && (
+      <script is:inline type="application/ld+json" set:html={toLd(data)}></script>
+    )}
+    <meta name="theme-color" content="#0b0d24" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="preload" href="/fonts/jersey20.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jersey10.woff2" as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={spacesCss}></style>
   </head>
   <body>
-    <a class="skip-link" href="#main">
+    <a class="skip" href="#main">
       Skip to content
     </a>
-
-    <!-- The engine mounts its own canvas in here (universe mode only). Decorative: the content
-         below is complete without it. -->
-    <div id="universe-host" aria-hidden="true"></div>
-    <!-- The engine's own interactive DOM (the names over the bodies, the dock prompt, the Map
-         button): real buttons, so NOT inside the hidden host, and a landmark of their own, so
-         that someone moving by landmarks finds them. Empty, and not displayed, in plain mode. -->
-    <div id="universe-overlay" role="region" aria-label="Around the ship"></div>
-    <!-- Universe mode: what the ship does, said for someone who cannot see it
-         (src/shell/announcer.ts). In the page from the start, and empty: a screen reader listens
-         to the regions it found when the page loaded. -->
-    <p class="announcer" role="status" data-announcer></p>
-    <!-- Universe mode, first visit: how to fly (src/shell/hints.ts shows it, once). The stylesheet
-         picks the list by pointer: keys for a mouse, thumbs for a finger. -->
-    <aside class="flight-hint" aria-label="How to fly" data-flight-hint hidden>
-      <ul class="flight-hint__keys">
-        <li>
-          <kbd>W</kbd>
-          <kbd>A</kbd>
-          <kbd>S</kbd>
-          <kbd>D</kbd> or the arrow keys to fly
-        </li>
-        <li>
-          <kbd>Shift</kbd> to boost
-        </li>
-        <li>
-          <kbd>M</kbd> for the map
-        </li>
-        <li>Click a planet, or its name, to fly there</li>
-      </ul>
-      <ul class="flight-hint__touch">
-        <li>Drag anywhere to steer</li>
-        <li>A second finger boosts</li>
-        <li>Tap a planet, or its name, to fly there</li>
-      </ul>
-      <button class="panel-button" type="button" data-flight-hint-dismiss>
-        Got it
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <header id="top">
+      <a class="me" href="/">
+        Allen
+      </a>
+      <nav aria-label="Main">
+        {nav.map(([to, text]) => (
+          <a href={hrefOf(to)} data-to={to} aria-current={name ? currentOf(to, name) : null}>
+            {text}
+          </a>
+        ))}
+      </nav>
+      <button type="button" id="sound" data-level="0" aria-label="Sound: Muted">
+        <svg viewBox="0 0 13 9" width="26" height="18" aria-hidden="true">
+          <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z"></path>
+          <path
+            class="off"
+            d="M7 2h1v1H7zM11 2h1v1h-1zM8 3h1v1H8zM10 3h1v1h-1zM9 4h1v1H9zM8 5h1v1H8zM10 5h1v1h-1zM7 6h1v1H7zM11 6h1v1h-1z"
+          ></path>
+          <path class="fx" d="M7 3h1v3H7z"></path>
+          <path class="music" d="M9 0h4v2h-3v5H9zM12 2h1v4h-1zM8 6h2v2H8zM11 5h2v2h-2z"></path>
+        </svg>
+        <span aria-hidden="true"></span>
       </button>
-    </aside>
-
-    <div class="page">
-      <!-- Identical on every page except for aria-current (see src/site/nav.ts). -->
-      <header class="masthead">
-        <a class="wordmark" href={routes.home()}>
-          {site.name}
-        </a>
-        <!-- Universe mode, home page only: the welcome text waits behind this button. -->
-        <button
-          class="panel-button panel-toggle"
-          type="button"
-          data-panel-toggle
-          aria-expanded="false"
-          aria-controls="main"
-        >
-          About this site
-        </button>
-        <nav class="site-nav" aria-label="Main">
-          <ul>
-            {site.nav.map((item) => (
-              <li>
-                <a href={item.href} aria-current={navCurrent(item, pathname)}>
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
-
-      <!-- In universe mode this is the info panel over the 3D world, and the bar holds its
-           controls (src/shell/panel.ts). In plain mode the bar is not rendered at all. -->
-      <div class="panel">
-        <div class="panel-bar">
-          <button class="panel-button" type="button" data-panel-resize>
-            Expand
-          </button>
-          <button class="panel-button" type="button" data-panel-close>
-            Close
+    </header>
+    <main id="main">
+      <section id="title" set:html={name === 'home' ? homeHtml() : ''} />
+      <div id="names"></div>
+      <nav id="edges" aria-label="Systems out of view"></nav>
+      <div id="pins"></div>
+      <div id="tip" role="status" hidden></div>
+      <section id="list" aria-label="Projects">
+        {name === 'projects' && <h1 tabindex="-1">Projects</h1>}
+        <div id="systems" set:html={name === 'projects' || name === 'home' ? listHtml() : ''} />
+      </section>
+      <section id="panel" aria-label="Page">
+        <div id="strip">
+          <p id="where" set:html={body ? whereHtml(name) : ''} />
+          <button type="button" id="close">
+            Take off
           </button>
         </div>
-        <!-- data-flight-keys: inside the panel, arrow keys scroll the text; they never fly the ship. -->
-        <main id="main" tabindex="-1" data-flight-keys="off">
-          <slot />
-        </main>
-      </div>
-
-      <footer class="footer">
-        <p class="notice notice--engine-failed" role="status">
-          The 3D view could not start on this device, so you are seeing the plain version.
-          Everything is still here.
-        </p>
-        <p class="notice notice--reduced-motion">
-          Your device asks for reduced motion, so you are seeing the calm version.
-          <a href="?universe" data-router-ignore>
-            Launch the starfield anyway
-          </a>
-        </p>
-        <nav class="mode-links" aria-label="Viewing mode">
-          <a class="mode-link mode-link--to-plain" href="?plain" data-router-ignore>
-            Plain version
-          </a>
-          <a class="mode-link mode-link--to-universe" href="?universe" data-router-ignore>
-            Launch the starfield
-          </a>
-        </nav>
-        <!-- The colophon (docs/PLAN.md §4.4): who and what made the site. Plain mode only. -->
-        <p class="colophon">
-          Made by Allen with Claude. Built with Astro and three.js, served by Cloudflare, set in
-          Outfit.
-        </p>
-      </footer>
-    </div>
-
+        <div id="text">
+          <article id="page">{body ? <Fragment set:html={pageHtml(name)} /> : <slot />}</article>
+        </div>
+      </section>
+      <button type="button" id="prompt" inert>
+        <kbd>E</kbd>
+        <span></span>
+      </button>
+      <p id="hint">
+        <span class="mouse">
+          Hold the mouse to steer, or use <kbd>W</kbd>
+          <kbd>A</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd>.<kbd>Shift</kbd> goes faster.
+        </span>
+        <span class="touch">Hold a finger where you want to go.</span>
+      </p>
+      <a id="tomap" href="/projects/">
+        Map
+      </a>
+    </main>
     <script>
       import '../shell/boot';
     </script>

@@ -1,16 +1,10 @@
-// The only script every page loads. It must stay tiny: plain mode pays for nothing else.
-// mode.inline.js already chose the mode before first paint; here we only act on it.
-//
-// Load chain (docs/PLAN.md §5.2):
-//   mode.inline.js -> boot.ts -> import('./universe-shell') -> import('../universe/api')
-// Both imports are DYNAMIC on purpose. scripts/verify-dist.mjs fails the build if three.js ever
-// becomes statically reachable from a page.
-
+// The one script every page loads. It must stay tiny: the galaxy comes after it, through import(),
+// and only where mode.inline.js found that it can run.
 import { ANALYTICS_HOST, ANALYTICS_TOKEN } from '../config/analytics';
 import { startAnalytics } from './analytics';
 
-// Both modes, every page: a visit is a visit. It does nothing without a token, off the real
-// site, or for a visitor who asks not to be tracked (see analytics.ts).
+// A visit is a visit. It does nothing without a token, off the real site, or for a visitor who asks
+// not to be tracked (see analytics.ts).
 startAnalytics({
   token: ANALYTICS_TOKEN,
   countedHost: ANALYTICS_HOST,
@@ -22,10 +16,23 @@ startAnalytics({
   },
 });
 
-if (import.meta.env.DEV && document.documentElement.dataset.lab !== undefined) {
-  // The asset lab, `/lab/` under `npm run dev`. The condition is a build-time constant: no build
-  // contains this branch, the page, or anything behind the import.
-  void import('./lab-shell').then(({ start }) => start());
-} else if (document.documentElement.dataset.mode === 'universe') {
-  void import('./universe-shell').then(({ start }) => start());
+document.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLElement>('[data-copy]');
+  if (!button) return;
+  navigator.clipboard.writeText(button.dataset.copy ?? '').then(
+    () => (button.textContent = 'Copied'),
+    () => (button.textContent = 'Select it above to copy'),
+  );
+});
+
+const root = document.documentElement;
+if (root.dataset.view !== 'plain') {
+  import(/* @vite-ignore */ __GALAXY__)
+    .then((galaxy: { default: Promise<void> }) => galaxy.default)
+    .catch((error: unknown) => {
+      // No galaxy on this device after all: the same words, as an ordinary page.
+      console.warn(error);
+      root.dataset.view = 'plain';
+      for (const part of document.querySelectorAll('[inert]')) part.removeAttribute('inert');
+    });
 }

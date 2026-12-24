@@ -1,89 +1,51 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readRealInput } from '../scripts/journeys/galaxies';
-import { site } from '../src/config/site';
-import { PROFILE } from '../src/site/profiles';
-import { buildUniverse } from '../src/universe/data/build';
-import type { UniverseManifest } from '../src/universe/data/types';
-import { worlds, type WorldRecipe } from '../src/universe/design/worlds';
-import { BODIES } from '../src/universe/design/worlds/bodies';
-import { MOTION } from '../src/universe/design/worlds/motion';
-import { NEAR } from '../src/universe/design/worlds/near';
+import { BODIES, placeOf, sizeOf } from '../src/app/galaxy.js';
+import { paint, recipeOf } from '../src/app/paint.js';
 
-// design/worlds.ts gives a body a world of its own BY ITS ID. Rename a project, move a page to
-// another dock, or delete one, and its recipe would quietly stop being read: so every key must
-// name a body of the real galaxy, as the build makes it from src/content (drafts included, since
-// a recipe may well be ready before its project is).
+const files = readdirSync(new URL('../src/app/worlds', import.meta.url))
+  .map((file) => file.replace('.js', ''))
+  .filter((name) => name !== 'planned'); // what two of them are made with
+const used = BODIES.filter((b) => b.kind !== 'sun').map((b) => b.world ?? b.id);
 
-/** The keys of `recipes` that name no body of `manifest`. */
-function orphans(
-  recipes: Readonly<Partial<Record<string, WorldRecipe>>>,
-  manifest: UniverseManifest,
-): string[] {
-  const ids = new Set(manifest.bodies.map((body) => body.id));
-  return Object.keys(recipes).filter((id) => !ids.has(id));
-}
-
-describe('design/worlds.ts', () => {
-  const real = buildUniverse(readRealInput(true));
-
-  it('gives a world of its own only to bodies that exist', () => {
-    expect(
-      orphans(worlds, real),
-      'a recipe in src/universe/design/worlds.ts names no body: rename its key to the body’s ' +
-        'id in /universe.json (system/<id>, project/<id>, page/<id>), or remove it',
-    ).toEqual([]);
+describe('worlds', () => {
+  it('has a file for every world, and no file without one', () => {
+    expect([...files].sort()).toEqual([...used].sort());
   });
 
-  it('would notice one that names nothing', () => {
-    const someone = real.bodies[0]?.id ?? '';
-    expect(orphans({ [someone]: { rings: true }, 'project/gone': { rings: true } }, real)).toEqual([
-      'project/gone',
-    ]);
-  });
-});
-
-// The emblem worlds (design/worlds/) are keyed the same way, with one allowance: a profile's
-// relay may have its rows before its URL. PROFILE (src/site/profiles.ts) knows Devpost and gives
-// it a slot, but site.socials has no Devpost URL yet, so the galaxy has no 'link/devpost'; its
-// rows wait, ready, for that one line. A 'link/<name>' that PROFILE does not know is still an
-// orphan.
-describe('design/worlds/', () => {
-  const real = buildUniverse(readRealInput(true));
-  const ids = new Set(real.bodies.map((body) => body.id));
-  const waiting = new Set(
-    Object.keys(PROFILE)
-      .filter((key) => !Object.hasOwn(site.socials, key))
-      .map((key) => `link/${key}`),
-  );
-  const orphansOf = (table: Readonly<Record<string, unknown>>): string[] =>
-    Object.keys(table).filter((id) => !ids.has(id) && !waiting.has(id));
-
-  it.each([
-    ['bodies.ts', BODIES],
-    ['near.ts', NEAR],
-    ['motion.ts', MOTION],
-  ] as const)('keys %s by bodies that exist (or relays waiting for their URL)', (file, table) => {
-    expect(
-      orphansOf(table),
-      `a key in src/universe/design/worlds/${file} names no body: rename it to the body’s id in ` +
-        '/universe.json (system/<id>, project/<id>, page/<id>, link/<profile>), or remove it',
-    ).toEqual([]);
-  });
-
-  it('lets a body face along its orbit only if it circles something and holds still', () => {
-    for (const [id, recipe] of Object.entries(BODIES)) {
-      if (recipe.faces === undefined) continue;
-      const body = real.bodies.find((candidate) => candidate.id === id);
-      expect(body?.parent, `${id} faces ${recipe.faces} but circles nothing`).toBeTruthy();
-      expect(recipe.still, `${id} faces ${recipe.faces}: it must be still`).toBe(true);
+  it.each(used)('%s can be painted and built, within what a phone can draw', async (file) => {
+    const recipe = await recipeOf(file);
+    const run = paint(recipe, 64);
+    let step = run.next();
+    while (!step.done) step = run.next();
+    const { map, scenery, movers } = step.value as {
+      map?: { a: Uint8Array };
+      scenery?: { vertices: ArrayBuffer; index: Uint32Array };
+      movers: { vertices: ArrayBuffer; index: Uint32Array }[];
+    };
+    if (recipe.surface) expect(map?.a.length).toBe(64 * 32 * 4);
+    const meshes = [scenery, ...movers].filter((m) => !!m);
+    expect(meshes.length).toBeGreaterThan(0);
+    for (const m of meshes) {
+      // 20 bytes a corner, the first twelve its place.
+      const places = new Float32Array(m.vertices);
+      for (let i = 0; i < places.length; i += 5)
+        expect(Math.hypot(...places.subarray(i, i + 3))).toBeLessThan(40);
     }
+    const triangles = meshes.reduce((n, m) => n + m.index.length / 3, 0);
+    expect(triangles).toBeLessThan(120_000);
   });
 
-  it('knows which relays are waiting, and would notice a stranger', () => {
-    expect([...waiting]).toEqual(ids.has('link/devpost') ? [] : ['link/devpost']);
-    expect(orphansOf({ 'link/myspace': 1, 'project/gone': 1, 'page/about': 1 })).toEqual([
-      'link/myspace',
-      'project/gone',
-    ]);
+  it('nothing flies through anything else, however long we wait', () => {
+    for (let t = 0; t < 9000; t += 15) {
+      const at = BODIES.map((b) => ({ b, p: placeOf(b, t), r: b.R * sizeOf(b, 0) }));
+      at.forEach((x, i) => {
+        for (const y of at.slice(i + 1)) {
+          const gap =
+            Math.hypot(...x.p.map((v: number, k: number) => v - (y.p[k] ?? NaN))) - x.r - y.r;
+          if (!(gap > 0)) throw new Error(`${x.b.id} and ${y.b.id} touch after ${t} s: ${gap}`);
+        }
+      });
+    }
   });
 });

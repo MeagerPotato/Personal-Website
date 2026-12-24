@@ -1,5 +1,5 @@
 /**
- * Cloudflare Web Analytics (docs/PLAN.md §5.9). A module of its own, and not part of `site.ts`,
+ * Cloudflare Web Analytics. A module of its own, and not part of `site.ts`,
  * because `src/shell/boot.ts` reads it on every page and must stay tiny.
  *
  * The token is public by design: it ships in the page. EMPTY = ANALYTICS OFF, and the beacon code

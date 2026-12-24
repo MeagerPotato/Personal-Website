@@ -1,9 +1,7 @@
 {
   "extends": "astro/tsconfigs/strictest",
-  "compilerOptions": {
-    // three.js option bags are full of `foo?: T` that callers pass as `foo: undefined`.
-    "exactOptionalPropertyTypes": false
-  },
+  // src/app is plain JavaScript: types are read from it, not checked in it.
+  "compilerOptions": { "allowJs": true, "checkJs": false },
   "include": [".astro/types.d.ts", "**/*"],
   // .claude/worktrees: other agents' checkouts of this repository (see eslint.config.js).
   // sites/: the subdomain sites, their own workspace with its own tsconfigs.

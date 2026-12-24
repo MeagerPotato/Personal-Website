@@ -9,7 +9,7 @@
 //
 // The beacon watches navigations by itself (the Soft Navigation API or the Navigation API where
 // the browser has one, pushState and popstate where it does not), so a soft navigation
-// (src/shell/router.ts) is counted as a page view without anyone telling it.
+// (src/app/app.js) is counted as a page view without anyone telling it.
 
 const BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
 

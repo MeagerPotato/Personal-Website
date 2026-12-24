@@ -1,8 +1,7 @@
 # Runbook: connect allenkh.com to Cloudflare Workers
 
 **Who:** Allen (agents never touch the Cloudflare dashboard or DNS). **When:** once, after PR #1 is
-merged to `main`. **Time:** about 10 minutes. **Plan reference:** docs/PLAN.md §5.9 and §6, Phase 0
-step 8. Dashboard labels drift; if something has moved, the dashboard's search box finds it.
+merged to `main`. **Time:** about 10 minutes. Dashboard labels drift; if something has moved, the dashboard's search box finds it.
 
 > **The one rule:** the project sites already living on this domain must not change. Today those
 > are `days2meet.allenkh.com` and `fishai.allenkh.com`, both on Vercel. Nothing below touches
@@ -54,7 +53,7 @@ If you have put any other project on a subdomain since, snapshot it the same way
    | Builds for non-production branches | **enabled** (this is what gives every PR a preview URL) |
 
 4. **Save and deploy.** The first build takes a minute or two. When it is green, open the
-   `*.workers.dev` URL it shows: you should see the starfield placeholder.
+   `*.workers.dev` URL it shows: you should see the home page.
 
 If the build fails on the Node version (`EBADENGINE`): Worker → **Settings** → **Build** →
 **Variables** → add `NODE_VERSION` = `24`, then retry the build. (The repo's `.node-version` file
@@ -164,7 +163,7 @@ card within minutes.
 Send Claude: "Cloudflare is connected" plus the analytics token. Claude then opens the follow-up
 PR (Phase 0 step 9: turns off the public `workers.dev` hostname, and puts the token in
 `ANALYTICS_TOKEN` in `src/config/analytics.ts`, the one line that turns counting on) and runs the
-Phase 0 checks in docs/PLAN.md §7. (As it happened, on 2026-09-23 the domain was connected
+checks in launch-checklist.md. (As it happened, on 2026-09-23 the domain was connected
 first: the `workers.dev` half of step 9 was done then, and the token half on 2026-09-29, when
 Allen sent the token.)
 
@@ -197,5 +196,5 @@ Everything else that stands between a connected domain and a public site is in
 
 - Repo settings: squash merging only, delete head branches automatically.
 - Branch protection on `main`: required status check `verify`, linear history, no force pushes,
-  applies to admins too. The exact API body is in docs/PLAN.md Appendix B. To relax it:
+  applies to admins too. (The API body is in the history of docs/PLAN.md, Appendix B.) To relax it:
   GitHub → **Settings** → **Branches** → edit the rule for `main`.

@@ -1,6 +1,6 @@
 // public/_redirects: old URLs that must keep working. Cloudflare's static assets answer them with
 // a real redirect before any page is looked up (the file itself is never served). Pure, like
-// ./html.mjs, so tests/build-scripts.test.ts holds it; verify-dist checks the built copy (3b).
+// ./html.mjs, so tests/build-scripts.test.ts holds it; verify-dist checks the built copy (3).
 //
 // Kept deliberately small: one exact path to one page, 301, one per line. Cloudflare also knows
 // splats, placeholders, other status codes and other sites, and every one of them is a way for an

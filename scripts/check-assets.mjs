@@ -8,7 +8,7 @@ import { relative, resolve } from 'node:path';
 import { toPosix, walk } from './lib/fs.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const ASSET_ROOTS = ['public', 'src/content'];
+const ASSET_ROOTS = ['public'];
 const MAX_BYTES = 5 * 1024 * 1024;
 const SEGMENT_RE = /^[a-z0-9]+(?:[-.][a-z0-9]+)*$/;
 const SEGMENT_ALLOWLIST = new Set(['.well-known', '_redirects']);
