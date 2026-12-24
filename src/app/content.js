@@ -283,7 +283,6 @@ export const PAGES = {
     summary: 'A Fish bot tournament I’m hosting with friends in 2027.',
     status: 'Planned',
     when: '2027',
-    links: [['Open it', 'https://fishbot.dev']],
   },
   'model-rocketry': {
     title: 'Model Rocketry',
